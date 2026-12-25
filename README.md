@@ -60,6 +60,10 @@ curl -X POST http://127.0.0.1:8912/api/export -H 'content-type: application/json
   -d '{"kind": "summary|inspections|defects|documents", "state": {...}}'
 ```
 
+## Telegram 查詢與推播範例
+
+[`telegram/`](telegram/) 提供標準函式庫 Python Bot 範例：`/status`、`/summary`、`/defects`、`/templates` 指令查詢與缺失變更訂閱推播。token 只走環境變數、chat id 白名單，詳見 [telegram/README.md](telegram/README.md)。
+
 ## 建置與執行
 
 ```bash
@@ -147,6 +151,10 @@ curl -X POST http://127.0.0.1:8912/api/defect/transition -H 'content-type: appli
 curl -X POST http://127.0.0.1:8912/api/export -H 'content-type: application/json' \
   -d '{"kind": "summary|inspections|defects|documents", "state": {...}}'
 ```
+
+## Telegram query & push example
+
+[`telegram/`](telegram/) contains a standard-library Python bot example: `/status`, `/summary`, `/defects`, `/templates` queries plus defect-change subscription pushes. Token via environment only, chat-ID allow-list; see [telegram/README.md](telegram/README.md).
 
 ## Build and run
 
