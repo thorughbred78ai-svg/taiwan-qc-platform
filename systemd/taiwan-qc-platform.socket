@@ -1,0 +1,8 @@
+[Unit]
+Description=Taiwan Public-Works Three-Tier QC Platform (Rust axum) socket
+
+[Socket]
+ListenStream=127.0.0.1:8912
+
+[Install]
+WantedBy=sockets.target

@@ -1,0 +1,177 @@
+# 台灣公共工程三級品管平台（taiwan-qc-platform）
+
+[繁體中文](#繁體中文) | [English](#english)
+
+## 繁體中文
+
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE) [![Release](https://img.shields.io/github/v/release/thorughbred78ai-svg/taiwan-qc-platform)](https://github.com/thorughbred78ai-svg/taiwan-qc-platform/releases) [![Rust](https://img.shields.io/badge/Rust-axum-orange?logo=rust&logoColor=white)](https://www.rust-lang.org/)
+
+![主畫面截圖 Screenshot](docs/screenshot.png)
+
+**一行啟動 / Quick start：** `git clone https://github.com/thorughbred78ai-svg/taiwan-qc-platform.git && cd taiwan-qc-platform && cargo run --release`，然後開啟 <http://127.0.0.1:8912>。預編譯 binary（Linux x86_64）見 [Releases](https://github.com/thorughbred78ai-svg/taiwan-qc-platform/releases)。
+
+創作者：HHHuang。授權：MIT（見 LICENSE）。
+
+> **非官方工具聲明**：本平台與任何機關無隸屬關係，**不取代主辦機關查核、監造簽認或技師簽證**；檢查標準為示範範圍，實際應依契約、圖說、施工規範與核定之品質計畫／監造計畫辦理。內建範例為合成示範資料，非真實工程。
+
+Rust axum 單一服務（綁 `127.0.0.1:8912`，前端內嵌 binary、無外部圖表庫/CDN、離線可用、免金鑰），針對實務上「總表、自主檢查表、抽查驗表未落實、查核易開缺失」的問題設計：
+
+- **三級品管**：第一級施工團隊自主檢查、第二級監造抽查、第三級主辦機關查驗／查核，同一平台分層記錄
+- **工程基本資料與計畫架構**：工程編號、主辦／監造／承攬、地點、金額、工期、品管人員／工地主任；品質計畫與監造計畫章節清單與核定狀態追蹤（未送審／已送審／已核定／修正中）
+- **檢驗停留點與抽查頻率**：停留階段、頻率、查驗單位、提前通知天數；停留點未通過不得進入下一階段
+- **範本庫一鍵產生**：混凝土、鋼筋、模板、土方開挖與回填、瀝青混凝土、排水管線、防水、鋼構共 8 種常見工項，各含檢查項目、示範標準、實測值範圍、照片與停留點標記，可一鍵產生自主檢查表／監造抽查表／主辦查驗表
+- **總表自動彙整**：總表由明細檢查表即時推導（各工項三級張數、合格／不合格、項目合格數、最近檢查、未結缺失），不需人工填寫，避免漏填與明細不一致
+- **填寫檢核**：必填未判定、實測值缺漏／非數字／超出示範範圍、停留點未通過、不合格項目提醒開缺失、照片附件提醒，填寫當下即時提示（後端檢核邏輯，前端即時顯示）
+- **缺失閉環**：待改善 → 改善中（須填改善方式）→ 待複查 → 複查合格結案；複查不合格退回待改善；狀態轉換由後端強制驗證，不可跳步結案，全程歷程留痕
+- **統計儀表板**：表單完成率、項目合格率、計畫核定率、未結／逾期缺失、每月缺失開立／結案趨勢
+- **文件管理**：分類（計畫書／檢查紀錄／試驗報告／施工照片／會議紀錄／其他）、搜尋、版次與文號索引；匯出 CSV（總表／檢查清冊／缺失／文件，UTF-8 BOM 供 Excel），PDF 以列印視窗輸出
+- **雙語介面**：繁體中文 / English 即時切換（字典式 i18n、localStorage、MutationObserver，含 placeholder/tooltip/alert/confirm；選項 value 與儲存資料不變）
+- **持久化**：後端 JSON（`data/state.json`，固定檔名防路徑穿越、原子寫入、2MB 上限、結構驗證）
+
+## 三級品管制度說明
+
+台灣公共工程品質管理制度分為三級：
+
+| 層級 | 執行者 | 重點 |
+|---|---|---|
+| 第一級 | 施工團隊（承攬廠商） | 品質計畫、自主檢查表、材料試驗、不合格品管制與矯正預防 |
+| 第二級 | 監造單位 | 監造計畫、抽查驗、材料設備抽驗、缺失追蹤與複查 |
+| 第三級 | 主辦機關 | 查驗、工程查核、品質稽核 |
+
+實務常見缺失包括：自主檢查表未依停留點落實、抽查頻率不足、總表與明細不一致或漏填、缺失改善未複查即結案。本平台以「明細為唯一來源、總表自動彙整、缺失強制閉環、填寫即時檢核」對應這些問題，但制度責任仍在各級執行者與核定文件，本工具僅為輔助記錄與提醒。
+
+## 範例與驗證
+
+內建示範工程「河濱公園排水改善工程（合成資料）」：10 張檢查表（自主 6／監造 3／主辦 1）、4 件缺失（未結 3、逾期 2、已結案 1，以 2026-12-25 計）、品質／監造計畫 9 章（核定率 55.6%）、停留點 6 處、文件 6 件；表單完成率 90%、項目合格率 95.9%（47/49）。以上數字亦為 `cargo test` 迴歸基準（總表彙整、填寫檢核、缺失閉環、驗證拒絕、CSV 匯出共 6 項測試）。
+
+## API
+
+```bash
+curl http://127.0.0.1:8912/api/health
+curl http://127.0.0.1:8912/api/templates        # 8 種工項範本
+curl http://127.0.0.1:8912/api/example          # 合成示範工程 + 總表彙整
+curl http://127.0.0.1:8912/api/state            # 讀取存檔（無存檔回示範）
+curl -X PUT http://127.0.0.1:8912/api/state -H 'content-type: application/json' -d @state.json
+curl -X POST http://127.0.0.1:8912/api/analyze -H 'content-type: application/json' \
+  -d '{"state": {...}, "today": "2026-12-25"}'  # 總表彙整 + 逐表填寫檢核
+curl -X POST http://127.0.0.1:8912/api/defect/transition -H 'content-type: application/json' \
+  -d '{"defect": {...}, "to": "improving", "note": "改善方式", "date": "2026-12-26"}'
+curl -X POST http://127.0.0.1:8912/api/export -H 'content-type: application/json' \
+  -d '{"kind": "summary|inspections|defects|documents", "state": {...}}'
+```
+
+## 建置與執行
+
+```bash
+cargo build --release
+./target/release/taiwan-qc-platform
+# 開啟 http://127.0.0.1:8912
+cargo test   # 總表彙整、填寫檢核、缺失閉環、驗證、CSV
+```
+
+環境變數：`PORT`（預設 8912）、`DATA_DIR`（預設 `data`）、`IDLE_TIMEOUT_SECS`（預設 600，設 0 停用閒置自動停）。allocator 為 mimalloc（feature `mimalloc`，預設啟用；`--no-default-features` 可停用）。
+
+## systemd socket activation（閒置自動停）
+
+程式支援 systemd socket activation（無額外依賴）：由 `taiwan-qc-platform.socket` 常駐監聽 `127.0.0.1:8912`，第一個連線才喚醒 service（fd 3 傳入 listening socket）；閒置超過 `IDLE_TIMEOUT_SECS` 秒（service 預設 600）自行 exit 0，service 設 `MIMALLOC_ARENA_EAGER_COMMIT=0`、`MIMALLOC_PURGE_DELAY=0`。unit 範例在 [`systemd/`](systemd/)（路徑為作者機器佈局，複製後請改 ExecStart / WorkingDirectory）：
+
+```bash
+cp systemd/taiwan-qc-platform.{service,socket} ~/.config/systemd/user/
+systemctl --user daemon-reload
+systemctl --user enable --now taiwan-qc-platform.socket
+```
+
+## 限制
+
+- 單機單使用者、無登入與權限分級；綁定 127.0.0.1，請勿直接對外開放
+- 文件管理僅清冊與文號索引，不上傳／保存檔案實體；照片僅記錄張數與勾選，不保存影像
+- 範本檢查標準為示範範圍，非規範值；使用前請依契約與核定計畫調整
+- 無電子簽章，表單效力依各機關規定辦理
+
+---
+
+## English
+
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE) [![Release](https://img.shields.io/github/v/release/thorughbred78ai-svg/taiwan-qc-platform)](https://github.com/thorughbred78ai-svg/taiwan-qc-platform/releases) [![Rust](https://img.shields.io/badge/Rust-axum-orange?logo=rust&logoColor=white)](https://www.rust-lang.org/)
+
+![Screenshot](docs/screenshot.png)
+
+**Quick start:** `git clone https://github.com/thorughbred78ai-svg/taiwan-qc-platform.git && cd taiwan-qc-platform && cargo run --release`, then open <http://127.0.0.1:8912>. Prebuilt Linux x86_64 binaries are on the [Releases](https://github.com/thorughbred78ai-svg/taiwan-qc-platform/releases) page.
+
+Creator: HHHuang. License: MIT (see LICENSE).
+
+> **Unofficial tool**: not affiliated with any agency and **does not replace agency audit, supervision sign-off, or licensed engineer certification**. Criteria shown are demo ranges; follow the contract, drawings, specifications, and approved quality/supervision plans. The built-in example is synthetic demo data, not a real project.
+
+A single Rust axum service (binds `127.0.0.1:8912`, front end embedded in the binary, no chart library/CDN, works offline, no API key) built for the practical failure mode of Taiwan public-works QC — summary registers and self/sampling forms not kept up, so audits keep finding defects:
+
+- **Three tiers**: Tier 1 contractor self-inspection, Tier 2 supervision sampling, Tier 3 owner verification/audit, recorded side by side
+- **Project info & plan structure**: code, owner/supervision/contractor, location, amount, period, QC engineer/site manager; quality-plan and supervision-plan chapter checklists with approval status
+- **Hold points & sampling frequency**: hold stage, frequency, inspecting party, advance-notice days; work must not proceed past a failed hold point
+- **One-click template library**: 8 common work items — concrete, reinforcement, formwork, earthwork & backfill, asphalt concrete, drainage pipelines, waterproofing, steel structures — each with check items, demo criteria, measured-value ranges, photo and hold-point flags; generate self/supervision/owner forms in one click
+- **Auto-derived summary register**: per-work tier counts, pass/fail forms, item pass counts, latest inspection, and open defects are derived live from detail forms — no manual register entry, no omissions or drift
+- **Fill-in checks**: missing verdicts, missing/non-numeric/out-of-demo-range values, failed hold points, failed items prompting defect creation, and photo reminders, checked on the back end and shown as you type
+- **Defect closure loop**: open → improving (improvement required) → recheck → closed on pass; failed recheck reopens. Transitions are enforced by the back end — no skipping to closed — with a full event history
+- **Dashboard**: form completion, item pass rate, plan approval rate, open/overdue defects, monthly opened/closed trend
+- **Document register**: categories (plans/inspection records/test reports/site photos/meeting minutes/other), search, version and reference index; CSV export (register/inspection list/defects/documents, UTF-8 BOM for Excel); PDF via the print view
+- **Bilingual UI**: Traditional Chinese / English instant switch (dictionary i18n, localStorage, MutationObserver, including placeholder/tooltip/alert/confirm; option values and stored data unchanged)
+- **Persistence**: back-end JSON (`data/state.json`, fixed filename against path traversal, atomic write, 2 MB cap, structural validation)
+
+## The three-tier QC system
+
+Taiwan public-works quality management has three tiers:
+
+| Tier | Who | Focus |
+|---|---|---|
+| 1 | Contractor team | Quality plan, self-inspection forms, material testing, nonconformance control |
+| 2 | Supervision unit | Supervision plan, sampling inspections, material/equipment sampling, defect tracking and recheck |
+| 3 | Owner (agency) | Verification, project audit, quality audit |
+
+Common audit findings include self-inspection not following hold points, insufficient sampling frequency, registers drifting from or omitting detail forms, and defects closed without recheck. This platform answers with a single source of detail forms, an auto-derived register, an enforced defect loop, and live fill-in checks — while responsibility remains with each tier and the approved documents.
+
+## Example and verification
+
+Built-in demo project "Riverside Park Drainage Improvement (synthetic data)": 10 inspection forms (self 6 / supervision 3 / owner 1), 4 defects (3 open, 2 overdue, 1 closed as of 2026-12-25), 9 quality/supervision plan chapters (55.6% approved), 6 hold points, 6 documents; form completion 90%, item pass rate 95.9% (47/49). These numbers are the `cargo test` regression baseline (6 tests: register derivation, fill-in checks, defect loop, validation, CSV export).
+
+## API
+
+```bash
+curl http://127.0.0.1:8912/api/health
+curl http://127.0.0.1:8912/api/templates        # 8 work-item templates
+curl http://127.0.0.1:8912/api/example          # synthetic demo + summary
+curl http://127.0.0.1:8912/api/state            # saved state (demo if none)
+curl -X PUT http://127.0.0.1:8912/api/state -H 'content-type: application/json' -d @state.json
+curl -X POST http://127.0.0.1:8912/api/analyze -H 'content-type: application/json' \
+  -d '{"state": {...}, "today": "2026-12-25"}'  # register + per-form checks
+curl -X POST http://127.0.0.1:8912/api/defect/transition -H 'content-type: application/json' \
+  -d '{"defect": {...}, "to": "improving", "note": "improvement", "date": "2026-12-26"}'
+curl -X POST http://127.0.0.1:8912/api/export -H 'content-type: application/json' \
+  -d '{"kind": "summary|inspections|defects|documents", "state": {...}}'
+```
+
+## Build and run
+
+```bash
+cargo build --release
+./target/release/taiwan-qc-platform
+# open http://127.0.0.1:8912
+cargo test   # register, fill-in checks, defect loop, validation, CSV
+```
+
+Environment: `PORT` (default 8912), `DATA_DIR` (default `data`), `IDLE_TIMEOUT_SECS` (default 600; 0 disables idle exit). Allocator is mimalloc (feature `mimalloc`, on by default; `--no-default-features` disables it).
+
+## systemd socket activation (idle stop)
+
+The binary supports systemd socket activation with no extra dependencies: `taiwan-qc-platform.socket` listens on `127.0.0.1:8912` and wakes the service on first connection (listening socket passed as fd 3); after `IDLE_TIMEOUT_SECS` idle seconds (600 in the unit) it exits 0. The service sets `MIMALLOC_ARENA_EAGER_COMMIT=0` and `MIMALLOC_PURGE_DELAY=0`. Example units are in [`systemd/`](systemd/) (paths follow the author's machine; adjust ExecStart / WorkingDirectory):
+
+```bash
+cp systemd/taiwan-qc-platform.{service,socket} ~/.config/systemd/user/
+systemctl --user daemon-reload
+systemctl --user enable --now taiwan-qc-platform.socket
+```
+
+## Limitations
+
+- Single machine, single user, no login or roles; binds 127.0.0.1 — do not expose directly
+- Document management is a register/reference index only; no file uploads. Photos are counts/checkboxes, not stored images
+- Template criteria are demo ranges, not specification values; adjust to the contract and approved plans before use
+- No electronic signature; form validity follows each agency's rules

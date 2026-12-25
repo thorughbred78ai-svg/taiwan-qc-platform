@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>台灣公共工程三級品管平台</title>
+<style>
+:root{--bg:#f4f6f8;--card:#fff;--ink:#1c2733;--mut:#5b6b7a;--acc:#0b6e4f;--acc2:#14509e;--warn:#b3261e;--amber:#9a6a00;--line:#d8e0e7;--chip:#e8f2ee}
+*{box-sizing:border-box}body{margin:0;font-family:"Noto Sans TC","PingFang TC",system-ui,sans-serif;background:var(--bg);color:var(--ink)}
+header{background:linear-gradient(120deg,#0b3d5c,#0b6e4f);color:#fff;padding:16px 22px}
+header h1{margin:0;font-size:22px}header p{margin:4px 0 0;opacity:.92;font-size:13px}
+.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:10px 22px;background:#fff;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+button{border:1px solid var(--line);background:#fff;border-radius:8px;padding:7px 13px;cursor:pointer;font-size:14px}
+button:hover{border-color:var(--acc)}button.pri{background:var(--acc);color:#fff;border-color:var(--acc)}
+button.blue{background:var(--acc2);color:#fff;border-color:var(--acc2)}
+button.tab.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+button.sm{padding:3px 9px;font-size:13px}button.danger{color:var(--warn)}
+main{padding:18px 22px;max-width:1240px;margin:0 auto}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:14px}
+.card h3{margin:0 0 10px;font-size:16px}.big{font-size:32px;font-weight:700}
+.mut{color:var(--mut);font-size:13px}.warn{color:var(--warn);font-weight:600}.amber{color:var(--amber);font-weight:600}
+.ok{color:var(--acc);font-weight:600}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{border-bottom:1px solid var(--line);padding:7px 8px;text-align:left;vertical-align:top}
+th{background:#eef3f6}
+.chip{display:inline-block;background:var(--chip);border-radius:20px;padding:2px 10px;font-size:12px;margin-right:4px}
+.chip.red{background:#fbe9e7;color:var(--warn)}.chip.amber{background:#fff4d6;color:var(--amber)}
+.meter{height:12px;background:#e3eaef;border-radius:8px;overflow:hidden}.meter>i{display:block;height:100%;background:var(--acc)}
+.meter.red>i{background:var(--warn)}.meter.blue>i{background:var(--acc2)}
+label{font-size:13px;color:var(--mut);display:block;margin-bottom:3px}
+input,select,textarea{width:100%;padding:7px 9px;border:1px solid var(--line);border-radius:8px;font-size:14px;background:#fff}
+.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.tplgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
+.issue{background:#fff8e1;border:1px solid #ecd28a;border-radius:8px;padding:8px 12px;margin:6px 0;font-size:14px}
+.trend{display:flex;gap:18px;align-items:flex-end;height:150px;padding-top:10px}
+.trend .col{flex:1;text-align:center}.trend .bars{display:flex;gap:4px;justify-content:center;align-items:flex-end;height:110px}
+.trend .b{width:26px;border-radius:4px 4px 0 0}.trend .bf{background:var(--warn)}.trend .bc{background:var(--acc)}
+#toast{position:fixed;right:18px;bottom:18px;background:#123;color:#fff;padding:11px 16px;border-radius:10px;display:none;z-index:9}
+footer{padding:14px 22px;color:var(--mut);font-size:13px;max-width:1240px;margin:0 auto}
+@media print{.bar,#toast,button{display:none!important}body{background:#fff}main{max-width:none}.card{border:none}}
+</style>
+</head>
+<body>
+<header>
+<h1>台灣公共工程三級品管平台</h1>
+<p>施工團隊自主檢查・監造抽查・主辦機關查驗查核 — 明細表為唯一來源，總表自動彙整，缺失閉環追蹤</p>
+</header>
+<div class="bar" id="tabs">
+<button class="tab" data-tab="dash">儀表板</button>
+<button class="tab" data-tab="project">工程與計畫</button>
+<button class="tab" data-tab="hold">檢驗停留點</button>
+<button class="tab" data-tab="ins">檢查表</button>
+<button class="tab" data-tab="summary">總表</button>
+<button class="tab" data-tab="defect">缺失追蹤</button>
+<button class="tab" data-tab="doc">文件管理</button>
+<span style="flex:1"></span>
+<span class="mut" id="saveState"></span>
+<button id="btnSave" class="pri">儲存</button>
+<button id="btnExample">載入示範工程</button>
+<button id="btnLang">English</button>
+</div>
+<main id="view"><p class="mut">載入中…</p></main>
+<footer>非官方輔助工具：不取代主辦機關查核、監造簽認或技師簽證；檢查標準為示範範圍，實際應依契約、圖說、施工規範與核定之品質計畫／監造計畫辦理。範例為合成示範資料。</footer>
+<div id="toast"></div>
+<script>
+"use strict";
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let S=null,TPL=[],SUM=null,CHECKS={},tab="dash",editing=null,docQ="",docCat="all",dirty=false;
+let lang=localStorage.getItem("qc-lang")||"zh";
+const todayStr=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
+const uid=p=>p+Date.now().toString(36)+Math.floor(Math.random()*999);
+function toast(m){const t=$("#toast");t.textContent=tr(m);t.style.display="block";setTimeout(()=>t.style.display="none",2600)}
+async function api(path,opt){const r=await fetch(path,opt);const j=await r.json();if(!r.ok)throw new Error(j.error||r.status);return j}
+function markDirty(){dirty=true;$("#saveState").textContent=tr("未儲存變更")}
+async function refresh(){const r=await api("/api/analyze",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({state:S,today:todayStr()})});
+ SUM=r.summary;CHECKS=r.checks;for(const k in CHECKS)for(const i of CHECKS[k])DICT[i.message]=i.message_en;dictKeys=null;render()}
+async function mutate(){markDirty();try{await refresh()}catch(e){toast("檢核失敗："+e.message)}}
+const tplOf=id=>TPL.find(t=>t.id===id)||{work:id,work_en:id,items:[]};
+const LV={self:"自主檢查",supervision:"監造抽查",owner:"主辦查驗"};
+const ST={draft:"草稿",pass:"合格",fail:"不合格",conditional:"有條件合格"};
+const RS={pass:"合格",fail:"不合格",na:"不適用",pending:"未判定"};
+const DS={open:"待改善",improving:"改善中",recheck:"待複查",closed:"已結案"};
+const SEV={major:"重大缺失",minor:"一般缺失",general:"輕微缺失"};
+const PS={pending:"未送審",submitted:"已送審",approved:"已核定",revising:"修正中"};
+const DC={plan:"計畫書",inspection:"檢查紀錄",test:"試驗報告",photo:"施工照片",meeting:"會議紀錄",other:"其他"};
+function opts(map,val){return Object.entries(map).map(([k,v])=>`<option value="${k}"${k===val?" selected":""}>${v}</option>`).join("")}
+function pct(x){return (Math.round(x*10)/10)+"%"}
+// ---------- dashboard ----------
+function meter(p,cls){return `<div class="meter ${cls||""}"><i style="width:${Math.min(100,Math.max(0,p))}%"></i></div>`}
+function vDash(){
+ const p=S.project,s=SUM;
+ const overdue=S.defects.filter(d=>d.status!=="closed"&&d.due_date&&d.due_date<todayStr());
+ const maxT=Math.max(1,...s.trend.map(t=>Math.max(t.found,t.closed)));
+ return `
+ <div class="card"><h3>${esc(p.name)} ${p.is_synthetic?'<span class="chip amber">示範資料</span>':""}</h3>
+ <div class="mut">工程編號 ${esc(p.code)}｜主辦機關 ${esc(p.owner)}｜監造 ${esc(p.supervisor)}｜承攬廠商 ${esc(p.contractor)}｜地點 ${esc(p.location)}｜工期 ${esc(p.start_date)} ~ ${esc(p.end_date)}</div></div>
+ <div class="grid">
+  <div class="card"><div class="mut">檢查表總數</div><div class="big">${s.total_inspections}</div>
+   <div class="mut">自主 ${s.by_level.self||0}・監造 ${s.by_level.supervision||0}・主辦 ${s.by_level.owner||0}</div></div>
+  <div class="card"><div class="mut">表單完成率</div><div class="big">${pct(s.completion_pct)}</div>${meter(s.completion_pct)}</div>
+  <div class="card"><div class="mut">檢查項目合格率</div><div class="big">${pct(s.item_pass_pct)}</div>${meter(s.item_pass_pct,"blue")}</div>
+  <div class="card"><div class="mut">計畫核定率</div><div class="big">${pct(s.plans_approved_pct)}</div>${meter(s.plans_approved_pct)}</div>
+  <div class="card"><div class="mut">未結缺失</div><div class="big ${s.open_defects?"amber":"ok"}">${s.open_defects}</div>
+   <div class="mut">已結案 ${s.closed_defects}・重大 ${s.defects_by_severity.major||0}</div></div>
+  <div class="card"><div class="mut">逾期缺失</div><div class="big ${s.overdue_defects?"warn":"ok"}">${s.overdue_defects}</div>
+   <div class="mut">檢驗停留點 ${s.hold_points} 處・文件 ${s.documents} 件</div></div>
+ </div>
+ ${overdue.length?`<div class="card"><h3 class="warn">逾期未改善缺失</h3><table><tr><th>缺失</th><th>等級</th><th>期限</th><th>狀態</th></tr>
+  ${overdue.map(d=>`<tr><td>${esc(d.title)}</td><td>${SEV[d.severity]||d.severity}</td><td class="warn">${d.due_date}</td><td>${DS[d.status]}</td></tr>`).join("")}</table></div>`:""}
+ <div class="card"><h3>缺失趨勢（每月開立 / 結案）</h3>
+  ${s.trend.length?`<div class="trend">${s.trend.map(t=>`<div class="col"><div class="bars">
+    <div class="b bf" style="height:${t.found/maxT*100}px" title="${t.month}"></div>
+    <div class="b bc" style="height:${t.closed/maxT*100}px"></div></div>
+    <div class="mut">${t.month}<br>開立 ${t.found}・結案 ${t.closed}</div></div>`).join("")}</div>`
+   :'<p class="mut">尚無缺失紀錄</p>'}
+ </div>
+ <div class="card"><h3>三級品管制度</h3>
+ <table><tr><th>層級</th><th>執行者</th><th>重點</th></tr>
+ <tr><td>第一級</td><td>施工團隊（承攬廠商）</td><td>品質計畫、自主檢查表、材料試驗、不合格品管制</td></tr>
+ <tr><td>第二級</td><td>監造單位</td><td>監造計畫、抽查驗、材料設備抽驗、缺失追蹤</td></tr>
+ <tr><td>第三級</td><td>主辦機關</td><td>查驗、工程查核、品質稽核</td></tr></table>
+ <p class="mut">本平台以明細檢查表為唯一來源自動彙整總表，避免總表漏填或與明細不一致；檢驗停留點未通過不得進入下一階段。</p></div>`;
+}
+// ---------- project & plans ----------
+function fld(label,key,val,type){return `<div><label>${label}</label><input type="${type||"text"}" value="${esc(val)}" onchange="setProj('${key}',this.value)"></div>`}
+window.setProj=(k,v)=>{S.project[k]=(k==="amount_wan")?parseFloat(v)||0:v;markDirty();refresh()};
+function planTable(kind,title){
+ const rows=S.plans.filter(p=>p.kind===kind);
+ return `<div class="card"><h3>${title}</h3><table><tr><th>章節</th><th>狀態</th><th>備註</th><th></th></tr>
+ ${rows.map(p=>`<tr><td><input value="${esc(p.chapter)}" onchange="setPlan('${p.id}','chapter',this.value)"></td>
+  <td><select onchange="setPlan('${p.id}','status',this.value)">${opts(PS,p.status)}</select></td>
+  <td><input value="${esc(p.note)}" onchange="setPlan('${p.id}','note',this.value)"></td>
+  <td><button class="sm danger" onclick="delPlan('${p.id}')">刪除</button></td></tr>`).join("")}</table>
+ <p><button class="sm" onclick="addPlan('${kind}')">＋新增章節</button></p></div>`;
+}
+window.setPlan=(id,k,v)=>{const p=S.plans.find(x=>x.id===id);if(p)p[k]=v;mutate()};
+window.delPlan=id=>{S.plans=S.plans.filter(x=>x.id!==id);mutate()};
+window.addPlan=kind=>{S.plans.push({id:uid("pl"),kind,chapter:"新章節",chapter_en:"",status:"pending",note:""});mutate()};
+function vProject(){const p=S.project;return `
+ <div class="card"><h3>工程基本資料</h3><div class="form">
+ ${fld("工程名稱","name",p.name)}${fld("工程名稱（英文）","name_en",p.name_en)}${fld("工程編號","code",p.code)}
+ ${fld("主辦機關","owner",p.owner)}${fld("監造單位","supervisor",p.supervisor)}${fld("承攬廠商","contractor",p.contractor)}
+ ${fld("工程地點","location",p.location)}${fld("契約金額（萬元）","amount_wan",p.amount_wan,"number")}
+ ${fld("開工日期","start_date",p.start_date,"date")}${fld("預定完工","end_date",p.end_date,"date")}
+ ${fld("品管人員","qc_manager",p.qc_manager)}${fld("工地主任","site_engineer",p.site_engineer)}
+ </div></div>
+ ${planTable("quality","品質計畫架構（第一級：施工團隊）")}
+ ${planTable("supervision","監造計畫架構（第二級：監造單位）")}`;
+}
+// ---------- hold points ----------
+window.setHold=(id,k,v)=>{const h=S.hold_points.find(x=>x.id===id);if(h)h[k]=(k==="notify_days")?parseInt(v)||0:v;mutate()};
+window.delHold=id=>{S.hold_points=S.hold_points.filter(x=>x.id!==id);mutate()};
+window.addHold=()=>{S.hold_points.push({id:uid("h"),work:"混凝土工程",stage:"澆置前查驗",freq:"每次澆置",responsible:"supervisor",notify_days:1,note:""});mutate()};
+function vHold(){return `<div class="card"><h3>檢驗停留點與抽查頻率</h3>
+ <p class="mut">停留點未查驗合格前不得進入下一階段；請依核定品質計畫／監造計畫設定，並提前通知查驗單位。</p>
+ <table><tr><th>工項</th><th>停留階段</th><th>抽查頻率</th><th>查驗單位</th><th>提前通知（天）</th><th>備註</th><th></th></tr>
+ ${S.hold_points.map(h=>`<tr>
+  <td><input value="${esc(h.work)}" onchange="setHold('${h.id}','work',this.value)"></td>
+  <td><input value="${esc(h.stage)}" onchange="setHold('${h.id}','stage',this.value)"></td>
+  <td><input value="${esc(h.freq)}" onchange="setHold('${h.id}','freq',this.value)"></td>
+  <td><select onchange="setHold('${h.id}','responsible',this.value)">
+   <option value="contractor"${h.responsible==="contractor"?" selected":""}>施工團隊</option>
+   <option value="supervisor"${h.responsible==="supervisor"?" selected":""}>監造單位</option>
+   <option value="owner"${h.responsible==="owner"?" selected":""}>主辦機關</option></select></td>
+  <td><input type="number" min="0" max="90" value="${h.notify_days}" onchange="setHold('${h.id}','notify_days',this.value)"></td>
+  <td><input value="${esc(h.note)}" onchange="setHold('${h.id}','note',this.value)"></td>
+  <td><button class="sm danger" onclick="delHold('${h.id}')">刪除</button></td></tr>`).join("")}
+ </table><p><button class="sm" onclick="addHold()">＋新增停留點</button></p></div>`}
+// ---------- inspections ----------
+window.genIns=(tplId,level)=>{
+ const t=tplOf(tplId);
+ const ins={id:uid("i"),template_id:tplId,level,date:todayStr(),location:"",inspector:"",
+  status:"draft",photos:0,note:"",results:t.items.map(it=>({item_id:it.id,value:"",result:"pending",photo:false,note:""}))};
+ S.inspections.unshift(ins);editing=ins.id;tab="ins";mutate();toast("已產生檢查表，請填寫");
+};
+window.openIns=id=>{editing=id;render()};
+window.closeIns=()=>{editing=null;render()};
+window.delIns=id=>{if(!confirm(tr("確定刪除此檢查表？")))return;S.inspections=S.inspections.filter(x=>x.id!==id);if(editing===id)editing=null;mutate()};
+window.setIns=(id,k,v)=>{const i=S.inspections.find(x=>x.id===id);if(i)i[k]=(k==="photos")?parseInt(v)||0:v;mutate()};
+window.setRes=(id,itemId,k,v)=>{const i=S.inspections.find(x=>x.id===id);if(!i)return;
+ let r=i.results.find(x=>x.item_id===itemId);if(!r){r={item_id:itemId,value:"",result:"pending",photo:false,note:""};i.results.push(r)}
+ r[k]=v;mutate()};
+window.defectFromIns=id=>{
+ const i=S.inspections.find(x=>x.id===id);if(!i)return;const t=tplOf(i.template_id);
+ const fails=i.results.filter(r=>r.result==="fail");
+ if(!fails.length){toast("無不合格項目");return}
+ for(const f of fails){const item=t.items.find(x=>x.id===f.item_id);
+  S.defects.unshift({id:uid("d"),source_inspection:id,
+   title:t.work+"："+(item?item.name:f.item_id)+"不合格",severity:"minor",
+   found_date:todayStr(),due_date:"",responsible:S.project.contractor,status:"open",
+   improvement:"",recheck_date:"",recheck_result:"",closed_date:"",
+   history:[{date:todayStr(),action:"open",note:"由檢查表開立"}]});}
+ tab="defect";mutate();toast("已開立缺失，請設定改善期限");
+};
+function insEditor(ins){
+ const t=tplOf(ins.template_id),issues=CHECKS[ins.id]||[];
+ return `<div class="card"><h3>${t.work} — ${LV[ins.level]}</h3>
+ <div class="form">
+  <div><label>檢查日期</label><input type="date" value="${ins.date}" onchange="setIns('${ins.id}','date',this.value)"></div>
+  <div><label>檢查位置</label><input value="${esc(ins.location)}" placeholder="例如：A區基礎" onchange="setIns('${ins.id}','location',this.value)"></div>
+  <div><label>檢查人員</label><input value="${esc(ins.inspector)}" onchange="setIns('${ins.id}','inspector',this.value)"></div>
+  <div><label>判定</label><select onchange="setIns('${ins.id}','status',this.value)">${opts(ST,ins.status)}</select></div>
+  <div><label>照片附件數</label><input type="number" min="0" value="${ins.photos}" onchange="setIns('${ins.id}','photos',this.value)"></div>
+  <div><label>備註</label><input value="${esc(ins.note)}" onchange="setIns('${ins.id}','note',this.value)"></div>
+ </div>
+ <table style="margin-top:12px"><tr><th>檢查項目</th><th>檢查標準（示範）</th><th>實測值</th><th>判定</th><th>照片</th><th>備註</th></tr>
+ ${t.items.map(it=>{const r=ins.results.find(x=>x.item_id===it.id)||{value:"",result:"pending",photo:false,note:""};
+  return `<tr><td>${it.name}${it.hold?' <span class="chip red">停留點</span>':""}${it.photo?' <span class="chip">需照片</span>':""}</td>
+  <td class="mut">${it.criteria}</td>
+  <td><input value="${esc(r.value)}" placeholder="${it.unit||""}" onchange="setRes('${ins.id}','${it.id}','value',this.value)"></td>
+  <td><select onchange="setRes('${ins.id}','${it.id}','result',this.value)">${opts(RS,r.result)}</select></td>
+  <td><input type="checkbox" style="width:auto" ${r.photo?"checked":""} onchange="setRes('${ins.id}','${it.id}','photo',this.checked)"></td>
+  <td><input value="${esc(r.note)}" onchange="setRes('${ins.id}','${it.id}','note',this.value)"></td></tr>`}).join("")}
+ </table>
+ ${issues.length?`<h4 class="amber">填寫檢核提醒（${issues.length}）</h4>${issues.map(i=>`<div class="issue">${esc(i.message)}</div>`).join("")}`
+  :'<p class="ok">填寫檢核通過：必填、數值範圍與照片提醒均無異常。</p>'}
+ <div class="row"><button class="blue" onclick="defectFromIns('${ins.id}')">依不合格項目開立缺失</button>
+ <button onclick="window.print()">列印 / PDF</button>
+ <button onclick="closeIns()">關閉</button></div></div>`;
+}
+function vIns(){
+ const ed=S.inspections.find(i=>i.id===editing);
+ return `<div class="card"><h3>範本庫（一鍵產生）</h3><div class="tplgrid">
+ ${TPL.map(t=>`<div class="card" style="margin:0"><b>${t.work}</b>
+  <div class="mut">抽查頻率：${t.freq}・${t.items.length} 項</div>
+  <div class="row" style="margin-top:8px">
+   <button class="sm pri" onclick="genIns('${t.id}','self')">自主檢查表</button>
+   <button class="sm blue" onclick="genIns('${t.id}','supervision')">監造抽查表</button>
+   <button class="sm" onclick="genIns('${t.id}','owner')">主辦查驗表</button></div></div>`).join("")}
+ </div></div>
+ ${ed?insEditor(ed):""}
+ <div class="card"><h3>檢查表清單（共 ${S.inspections.length} 張）</h3>
+ <table><tr><th>日期</th><th>工項</th><th>層級</th><th>位置</th><th>檢查人員</th><th>判定</th><th>照片</th><th>檢核提醒</th><th></th></tr>
+ ${S.inspections.map(i=>`<tr><td>${i.date}</td><td>${tplOf(i.template_id).work}</td><td>${LV[i.level]}</td>
+  <td>${esc(i.location)}</td><td>${esc(i.inspector)}</td>
+  <td class="${i.status==="fail"?"warn":i.status==="pass"?"ok":"amber"}">${ST[i.status]}</td>
+  <td>${i.photos}</td><td>${(CHECKS[i.id]||[]).length}</td>
+  <td class="row"><button class="sm" onclick="openIns('${i.id}')">填寫</button>
+  <button class="sm danger" onclick="delIns('${i.id}')">刪除</button></td></tr>`).join("")}
+ </table></div>`;
+}
+// ---------- summary register ----------
+window.exportCsv=async kind=>{
+ try{const r=await api("/api/export",{method:"POST",headers:{"content-type":"application/json"},
+  body:JSON.stringify({kind,state:S})});
+ const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([r.content],{type:"text/csv"}));
+ a.download=r.filename;a.click();URL.revokeObjectURL(a.href);}catch(e){toast("匯出失敗："+e.message)}};
+function vSummary(){const s=SUM;return `<div class="card"><h3>三級品管總表（由明細自動彙整）</h3>
+ <p class="mut">總表不需人工填寫：每新增或修改一張明細檢查表，下表即自動更新，避免漏填與不一致。</p>
+ <table><tr><th>工項</th><th>自主檢查</th><th>監造抽查</th><th>主辦查驗</th><th>合格表</th><th>不合格表</th><th>草稿</th><th>項目合格/不合格</th><th>最近檢查</th><th>未結缺失</th></tr>
+ ${s.works.map(w=>`<tr><td>${w.work}</td><td>${w.self_count}</td><td>${w.supervision_count}</td><td>${w.owner_count}</td>
+  <td class="ok">${w.pass_count}</td><td class="${w.fail_count?"warn":""}">${w.fail_count}</td><td>${w.draft_count}</td>
+  <td>${w.item_pass} / ${w.item_fail}</td><td>${w.last_date}</td>
+  <td class="${w.open_defects?"amber":""}">${w.open_defects}</td></tr>`).join("")}
+ </table>
+ <p class="mut">合計：檢查表 ${s.total_inspections} 張・完成率 ${pct(s.completion_pct)}・項目合格率 ${pct(s.item_pass_pct)}・未結缺失 ${s.open_defects} 件（逾期 ${s.overdue_defects}）</p>
+ <div class="row"><button onclick="exportCsv('summary')">匯出總表 CSV</button>
+ <button onclick="exportCsv('inspections')">匯出檢查清冊 CSV</button>
+ <button onclick="window.print()">列印 / PDF</button></div></div>`}
+// ---------- defects ----------
+window.setDef=(id,k,v)=>{const d=S.defects.find(x=>x.id===id);if(d)d[k]=v;mutate()};
+window.delDef=id=>{if(!confirm(tr("確定刪除此缺失？")))return;S.defects=S.defects.filter(x=>x.id!==id);mutate()};
+window.addDef=()=>{
+ const title=$("#ndTitle").value.trim();if(!title){toast("請填缺失內容");return}
+ S.defects.unshift({id:uid("d"),source_inspection:"",title,severity:$("#ndSev").value,
+  found_date:todayStr(),due_date:$("#ndDue").value,responsible:$("#ndResp").value||S.project.contractor,
+  status:"open",improvement:"",recheck_date:"",recheck_result:"",closed_date:"",
+  history:[{date:todayStr(),action:"open",note:"手動開立"}]});mutate();toast("缺失已開立")};
+window.transDef=async(id,to)=>{
+ const d=S.defects.find(x=>x.id===id);if(!d)return;
+ const prompts={improving:"請輸入改善方式",recheck:"請輸入複查申請說明",closed:"請輸入複查合格說明",open:"請輸入複查不合格原因"};
+ const note=prompt(tr(prompts[to]||"備註"),to==="improving"?d.improvement:"");
+ if(note===null)return;
+ try{const r=await api("/api/defect/transition",{method:"POST",headers:{"content-type":"application/json"},
+  body:JSON.stringify({defect:d,to,note,date:todayStr()})});
+  Object.assign(d,r.defect);mutate();toast("缺失狀態已更新："+DS[to]);
+ }catch(e){toast("無法變更狀態："+e.message)}};
+function defActions(d){
+ const b=[];
+ if(d.status==="open")b.push(`<button class="sm pri" onclick="transDef('${d.id}','improving')">開始改善</button>`);
+ if(d.status==="improving")b.push(`<button class="sm blue" onclick="transDef('${d.id}','recheck')">申請複查</button>`);
+ if(d.status==="recheck"){b.push(`<button class="sm pri" onclick="transDef('${d.id}','closed')">複查合格結案</button>`);
+  b.push(`<button class="sm danger" onclick="transDef('${d.id}','open')">複查不合格退回</button>`);}
+ b.push(`<button class="sm danger" onclick="delDef('${d.id}')">刪除</button>`);
+ return b.join(" ");
+}
+function vDefect(){
+ const over=d=>d.status!=="closed"&&d.due_date&&d.due_date<todayStr();
+ return `<div class="card"><h3>開立缺失</h3><div class="form">
+  <div><label>缺失內容</label><input id="ndTitle" placeholder="例如：保護層不足"></div>
+  <div><label>等級</label><select id="ndSev">${opts(SEV,"minor")}</select></div>
+  <div><label>改善期限</label><input id="ndDue" type="date"></div>
+  <div><label>責任單位</label><input id="ndResp" value="${esc(S.project.contractor)}"></div>
+ </div><p><button class="pri" onclick="addDef()">開立缺失</button></p>
+ <p class="mut">閉環流程：待改善 → 改善中（須填改善方式）→ 待複查 → 複查合格結案；複查不合格退回待改善。</p></div>
+ <div class="card"><h3>缺失清單（未結 ${SUM.open_defects}・逾期 ${SUM.overdue_defects}・已結案 ${SUM.closed_defects}）</h3>
+ <table><tr><th>缺失</th><th>等級</th><th>發現/期限</th><th>狀態</th><th>改善與複查</th><th>歷程</th><th>操作</th></tr>
+ ${S.defects.map(d=>`<tr><td>${esc(d.title)}<div class="mut">${esc(d.responsible)}</div></td>
+  <td><span class="chip ${d.severity==="major"?"red":"amber"}">${SEV[d.severity]||d.severity}</span></td>
+  <td>${d.found_date}<br><span class="${over(d)?"warn":""}">${d.due_date||"未定期限"}${over(d)?"（逾期）":""}</span></td>
+  <td class="${d.status==="closed"?"ok":"amber"}">${DS[d.status]}</td>
+  <td class="mut">${esc(d.improvement)}${d.recheck_date?`<br>複查 ${d.recheck_date} ${d.recheck_result==="pass"?"合格":d.recheck_result==="fail"?"不合格":""}`:""}</td>
+  <td class="mut">${d.history.map(h=>`${h.date} ${h.action}`).join("<br>")}</td>
+  <td>${defActions(d)}</td></tr>`).join("")}
+ </table><p><button onclick="exportCsv('defects')">匯出缺失 CSV</button>
+ <button onclick="window.print()">列印 / PDF</button></p></div>`;
+}
+// ---------- documents ----------
+window.setDoc=(id,k,v)=>{const d=S.documents.find(x=>x.id===id);if(d)d[k]=v;mutate()};
+window.delDoc=id=>{S.documents=S.documents.filter(x=>x.id!==id);mutate()};
+window.addDoc=()=>{S.documents.unshift({id:uid("doc"),category:"other",title:"新文件",date:todayStr(),
+ version:"",status:"pending",reference:"",note:""});mutate()};
+window.docSearch=v=>{docQ=v;renderDocRows()};
+window.docFilter=v=>{docCat=v;renderDocRows()};
+function docRows(){
+ const q=docQ.trim().toLowerCase();
+ const rows=S.documents.filter(d=>(docCat==="all"||d.category===docCat)&&
+  (!q||(d.title+d.reference+d.note).toLowerCase().includes(q)));
+ if(!rows.length)return '<tr><td colspan="7" class="mut">無符合文件</td></tr>';
+ return rows.map(d=>`<tr>
+  <td><select onchange="setDoc('${d.id}','category',this.value)">${opts(DC,d.category)}</select></td>
+  <td><input value="${esc(d.title)}" onchange="setDoc('${d.id}','title',this.value)"></td>
+  <td><input type="date" value="${d.date}" onchange="setDoc('${d.id}','date',this.value)"></td>
+  <td><input value="${esc(d.version)}" onchange="setDoc('${d.id}','version',this.value)"></td>
+  <td><select onchange="setDoc('${d.id}','status',this.value)">${opts(PS,d.status)}</select></td>
+  <td><input value="${esc(d.reference)}" onchange="setDoc('${d.id}','reference',this.value)"></td>
+  <td><button class="sm danger" onclick="delDoc('${d.id}')">刪除</button></td></tr>`).join("");
+}
+window.renderDocRows=()=>{const el=$("#docRows");if(el){el.innerHTML=docRows();translateAll()}};
+function vDoc(){return `<div class="card"><h3>文件管理</h3>
+ <div class="row"><input style="max-width:320px" placeholder="搜尋文件名稱/文號" value="${esc(docQ)}" oninput="docSearch(this.value)">
+ <select style="max-width:200px" onchange="docFilter(this.value)">
+  <option value="all"${docCat==="all"?" selected":""}>全部分類</option>${opts(DC,docCat)}</select>
+ <button class="pri" onclick="addDoc()">＋新增文件</button>
+ <button onclick="exportCsv('documents')">匯出 CSV</button>
+ <button onclick="window.print()">列印 / PDF</button></div>
+ <table style="margin-top:12px"><tr><th>分類</th><th>文件名稱</th><th>日期</th><th>版次</th><th>狀態</th><th>文號/編號</th><th></th></tr>
+ <tbody id="docRows">${docRows()}</tbody></table>
+ <p class="mut">文件實體請依機關檔案管理規定保存；本平台僅管理清冊與文號索引，不上傳檔案。</p></div>`}
+// ---------- i18n: dictionary + MutationObserver ----------
+const DICT={
+"台灣公共工程三級品管平台":"Taiwan Public-Works Three-Tier QC Platform",
+"施工團隊自主檢查・監造抽查・主辦機關查驗查核 — 明細表為唯一來源，總表自動彙整，缺失閉環追蹤":"Contractor self-inspection · supervision sampling · owner audit — detail forms are the single source, the summary register is derived automatically, defects close the loop",
+"儀表板":"Dashboard","工程與計畫":"Project & Plans","檢驗停留點":"Hold Points","檢查表":"Inspections",
+"總表":"Summary Register","缺失追蹤":"Defects","文件管理":"Documents","儲存":"Save","載入示範工程":"Load demo project",
+"載入中…":"Loading…","未儲存變更":"Unsaved changes","已儲存":"Saved","已載入存檔":"Saved data loaded",
+"示範資料（尚未儲存）":"Demo data (not saved yet)","示範資料":"Demo data","示範":"demo",
+"非官方輔助工具：不取代主辦機關查核、監造簽認或技師簽證；檢查標準為示範範圍，實際應依契約、圖說、施工規範與核定之品質計畫／監造計畫辦理。範例為合成示範資料。":"Unofficial helper tool: it does not replace agency audit, supervision sign-off, or licensed engineer certification. Criteria shown are demo ranges; follow the contract, drawings, specifications, and approved quality/supervision plans. Example data is synthetic.",
+"工程編號":"Project code","主辦機關":"Owner","監造":"Supervision","承攬廠商":"Contractor","地點":"Location","工期":"Period",
+"檢查表總數":"Inspection forms","自主":"Self","主辦":"Owner","表單完成率":"Form completion",
+"檢查項目合格率":"Item pass rate","計畫核定率":"Plan approval rate","未結缺失":"Open defects","已結案":"Closed",
+"重大":"Major","逾期缺失":"Overdue defects","處・文件":"hold points · documents","件":"",
+"逾期未改善缺失":"Overdue open defects","缺失":"Defect","等級":"Severity","期限":"Due","狀態":"Status",
+"缺失趨勢（每月開立 / 結案）":"Defect trend (opened / closed per month)","開立":"Opened","結案":"Closed",
+"尚無缺失紀錄":"No defects recorded","三級品管制度":"Three-tier QC system","層級":"Tier","執行者":"Who","重點":"Focus",
+"第一級":"Tier 1","施工團隊（承攬廠商）":"Contractor team","品質計畫、自主檢查表、材料試驗、不合格品管制":"Quality plan, self-inspection forms, material testing, nonconformance control",
+"第二級":"Tier 2","監造單位":"Supervision unit","監造計畫、抽查驗、材料設備抽驗、缺失追蹤":"Supervision plan, sampling inspections, material/equipment sampling, defect tracking",
+"第三級":"Tier 3","查驗、工程查核、品質稽核":"Verification, project audit, quality audit",
+"本平台以明細檢查表為唯一來源自動彙整總表，避免總表漏填或與明細不一致；檢驗停留點未通過不得進入下一階段。":"Detail forms are the single source; the summary register is derived automatically to avoid omissions or drift. Work must not proceed past a hold point that has not passed.",
+"工程基本資料":"Project information","工程名稱（英文）":"Project name (English)","工程名稱":"Project name",
+"監造單位":"Supervision unit","工程地點":"Location","契約金額（萬元）":"Contract amount (NT$10k)",
+"開工日期":"Start date","預定完工":"Planned completion","品管人員":"QC engineer","工地主任":"Site manager",
+"品質計畫架構（第一級：施工團隊）":"Quality plan structure (Tier 1: contractor)",
+"監造計畫架構（第二級：監造單位）":"Supervision plan structure (Tier 2: supervision)",
+"章節":"Chapter","備註":"Note","刪除":"Delete","＋新增章節":"+ Add chapter","新章節":"New chapter",
+"檢驗停留點與抽查頻率":"Hold points & sampling frequency",
+"停留點未查驗合格前不得進入下一階段；請依核定品質計畫／監造計畫設定，並提前通知查驗單位。":"Do not proceed past a hold point before it passes. Set these from the approved quality/supervision plans and notify the inspecting party in advance.",
+"工項":"Work item","停留階段":"Hold stage","抽查頻率":"Sampling frequency","查驗單位":"Inspecting party",
+"提前通知（天）":"Notify (days ahead)","施工團隊":"Contractor","＋新增停留點":"+ Add hold point",
+"澆置前查驗":"Pre-pour check","每次澆置":"Each pour","開挖面查驗":"Excavation face check","每區段":"Each zone",
+"管線埋設前查驗":"Pre-burial pipe check","每段管線":"Each pipe run","施作前基面查驗":"Substrate check before work",
+"試鋪段查驗":"Trial paving check","試鋪段":"Trial section",
+"範本庫（一鍵產生）":"Template library (one-click forms)","項":"items",
+"自主檢查表":"Self-inspection","監造抽查表":"Supervision sampling","主辦查驗表":"Owner verification",
+"檢查表清單（共":"Inspection forms (","張）":")","日期":"Date","位置":"Location","檢查人員":"Inspector",
+"判定":"Verdict","照片":"Photos","檢核提醒":"Checks","填寫":"Fill in","確定刪除此檢查表？":"Delete this inspection form?",
+"已產生檢查表，請填寫":"Form created — please fill it in","檢查日期":"Inspection date","檢查位置":"Inspection location",
+"例如：A區基礎":"e.g. Zone A foundation","照片附件數":"Photo attachments",
+"檢查項目":"Check item","檢查標準（示範）":"Criteria (demo)","實測值":"Measured value","停留點":"Hold point","需照片":"Photo",
+"填寫檢核提醒（":"Fill-check reminders (","）":")",
+"填寫檢核通過：必填、數值範圍與照片提醒均無異常。":"Fill-check passed: required fields, value ranges, and photo reminders are all clear.",
+"依不合格項目開立缺失":"Open defects from failed items","列印 / PDF":"Print / PDF","關閉":"Close",
+"無不合格項目":"No failed items","已開立缺失，請設定改善期限":"Defects opened — set due dates",
+"不合格":"Failed","由檢查表開立":"Opened from inspection form",
+"三級品管總表（由明細自動彙整）":"Three-tier QC summary register (derived from detail forms)",
+"總表不需人工填寫：每新增或修改一張明細檢查表，下表即自動更新，避免漏填與不一致。":"No manual entry: adding or editing any detail form updates this register automatically, avoiding omissions and drift.",
+"合格表":"Passed forms","不合格表":"Failed forms","草稿":"Draft","項目合格/不合格":"Items pass/fail","最近檢查":"Latest",
+"合計：檢查表":"Total: ","張・完成率":" forms · completion ","・項目合格率":" · item pass rate ",
+"件（逾期":" (overdue ","匯出總表 CSV":"Export register CSV","匯出檢查清冊 CSV":"Export inspection list CSV",
+"匯出失敗：":"Export failed: ","檢核失敗：":"Check failed: ","儲存失敗：":"Save failed: ",
+"開立缺失":"Open a defect","缺失內容":"Defect description","例如：保護層不足":"e.g. insufficient cover",
+"改善期限":"Due date","責任單位":"Responsible party","請填缺失內容":"Enter a defect description","缺失已開立":"Defect opened",
+"手動開立":"Opened manually","閉環流程：待改善 → 改善中（須填改善方式）→ 待複查 → 複查合格結案；複查不合格退回待改善。":"Closure loop: open → improving (improvement required) → recheck → closed on pass; failed recheck returns to open.",
+"缺失清單（未結":"Defects (open ","・逾期":" · overdue ","發現/期限":"Found / due","改善與複查":"Improvement & recheck",
+"歷程":"History","操作":"Actions","未定期限":"No due date","（逾期）":" (overdue)","複查":"Recheck",
+"開始改善":"Start improving","申請複查":"Request recheck","複查合格結案":"Recheck passed — close",
+"複查不合格退回":"Recheck failed — reopen","確定刪除此缺失？":"Delete this defect?",
+"請輸入改善方式":"Describe the improvement","請輸入複查申請說明":"Recheck request note",
+"請輸入複查合格說明":"Recheck pass note","請輸入複查不合格原因":"Why did the recheck fail?","備註":"Note",
+"缺失狀態已更新：":"Defect status updated: ","無法變更狀態：":"Cannot change status: ",
+"匯出缺失 CSV":"Export defects CSV","搜尋文件名稱/文號":"Search title / reference","全部分類":"All categories",
+"＋新增文件":"+ Add document","匯出 CSV":"Export CSV","分類":"Category","文件名稱":"Title","版次":"Version",
+"文號/編號":"Reference no.","無符合文件":"No matching documents","新文件":"New document",
+"文件實體請依機關檔案管理規定保存；本平台僅管理清冊與文號索引，不上傳檔案。":"Keep physical files per agency records rules; this platform manages the register and reference index only — no file uploads.",
+"有未儲存變更，確定載入示範工程？":"Unsaved changes — load the demo project anyway?",
+"已載入示範工程（合成資料）":"Demo project loaded (synthetic data)","載入失敗：":"Load failed: ",
+"自主檢查":"Self-inspection","監造抽查":"Supervision sampling","主辦查驗":"Owner verification",
+"合格":"Pass","有條件合格":"Conditional pass","不適用":"N/A","未判定":"Pending",
+"待改善":"Open","改善中":"Improving","待複查":"Awaiting recheck","重大缺失":"Major","一般缺失":"Minor","輕微缺失":"General",
+"未送審":"Not submitted","已送審":"Submitted","已核定":"Approved","修正中":"Revising",
+"計畫書":"Plans","檢查紀錄":"Inspection records","試驗報告":"Test reports","施工照片":"Site photos","會議紀錄":"Meeting minutes","其他":"Other",
+// synthetic example values (display translation only; stored data unchanged)
+"示範市政府工務局":"Demo City Public Works Bureau","示範工程顧問公司":"Demo Engineering Consultants",
+"示範營造股份有限公司":"Demo Construction Co., Ltd.","示範市河濱公園":"Demo City Riverside Park",
+"品管人員（示範）":"QC engineer (demo)","工地主任（示範）":"Site manager (demo)",
+"監造工程師（示範）":"Supervision engineer (demo)","主辦機關查驗（示範）":"Owner inspector (demo)",
+"A區基礎":"Zone A foundation","B區開挖":"Zone B excavation","C區排水":"Zone C drainage",
+"D區擋土牆":"Zone D retaining wall","園區道路":"Park road","管理中心屋頂":"Admin building roof",
+"A區基礎鋼筋保護層不足（示範）":"Zone A rebar cover insufficient (demo)",
+"調整墊塊並重新綁紮，複測保護層50mm（示範）":"Adjusted spacers, re-tied, cover re-measured 50 mm (demo)",
+"C區排水管坡度不足（示範）":"Zone C drainage slope insufficient (demo)",
+"重新調整管底高程中（示範）":"Re-grading pipe invert (demo)",
+"D區模板支撐斜撐不足（示範）":"Zone D formwork bracing insufficient (demo)",
+"園區道路接縫不平順（示範）":"Park road joint uneven (demo)",
+"接縫重新整平完成（示範）":"Joint re-levelled (demo)",
+"品質計畫書（示範）":"Quality plan (demo)","監造計畫書（示範）":"Supervision plan (demo)",
+"混凝土試體抗壓報告（示範）":"Concrete cylinder test report (demo)",
+"鋼筋查驗紀錄彙整（示範）":"Rebar inspection records (demo)",
+"施工照片-基礎工程（示範）":"Site photos — foundation (demo)",
+"品質檢討會議紀錄（示範）":"Quality review minutes (demo)",
+"監造抽查開立":"Opened by supervision sampling","調整墊塊":"Adjusted spacers","申請複查":"Recheck requested",
+"複查合格":"Recheck passed","自主檢查不合格":"Self-inspection failed","重新調整管底高程":"Re-grading invert",
+"查驗開立":"Opened at verification","重新整平":"Re-levelled"
+};
+let dictKeys=null;
+function tr(s){if(lang!=="en"||typeof s!=="string")return s;
+ if(DICT[s])return DICT[s];
+ if(!dictKeys)dictKeys=Object.keys(DICT).sort((a,b)=>b.length-a.length);
+ let out=s;for(const k of dictKeys){if(k&&out.includes(k))out=out.split(k).join(DICT[k])}
+ return out}
+let translating=false;
+function translateAll(){
+ if(lang!=="en"||translating)return;translating=true;
+ document.title=tr(document.title);
+ const walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
+ const nodes=[];while(walker.nextNode())nodes.push(walker.currentNode);
+ for(const n of nodes){if(n.parentElement&&["SCRIPT","STYLE"].includes(n.parentElement.tagName))continue;
+  const t=n.nodeValue;if(/[\u4e00-\u9fff]/.test(t))n.nodeValue=tr(t)}
+ document.querySelectorAll("[placeholder]").forEach(el=>{el.placeholder=tr(el.placeholder)});
+ document.querySelectorAll("[title]").forEach(el=>{el.title=tr(el.title)});
+ translating=false;
+}
+new MutationObserver(()=>{if(lang==="en"&&!translating)translateAll()})
+ .observe(document.body,{childList:true,subtree:true});
+// ---------- render / boot ----------
+const VIEWS={dash:vDash,project:vProject,hold:vHold,ins:vIns,summary:vSummary,defect:vDefect,doc:vDoc};
+function render(){
+ document.querySelectorAll("#tabs .tab").forEach(b=>b.classList.toggle("on",b.dataset.tab===tab));
+ $("#view").innerHTML=VIEWS[tab]();
+ translateAll();
+}
+document.querySelectorAll("#tabs .tab").forEach(b=>b.onclick=()=>{tab=b.dataset.tab;render()});
+$("#btnSave").onclick=async()=>{try{const r=await api("/api/state",{method:"PUT",
+ headers:{"content-type":"application/json"},body:JSON.stringify(S)});
+ SUM=r.summary;dirty=false;$("#saveState").textContent=tr("已儲存");toast("已儲存");render();
+ }catch(e){toast("儲存失敗："+e.message)}};
+$("#btnExample").onclick=async()=>{if(dirty&&!confirm(tr("有未儲存變更，確定載入示範工程？")))return;
+ const r=await api("/api/example");S=r.state;editing=null;markDirty();await refresh();toast("已載入示範工程（合成資料）")};
+$("#btnLang").onclick=()=>{lang=(lang==="zh")?"en":"zh";localStorage.setItem("qc-lang",lang);
+ $("#btnLang").textContent=(lang==="zh")?"English":"繁體中文";
+ document.documentElement.lang=(lang==="zh")?"zh-Hant":"en";render()};
+(async()=>{try{
+ const t=await api("/api/templates");TPL=t.templates;
+ for(const tp of TPL){DICT[tp.work]=tp.work_en;DICT[tp.freq]=tp.freq_en;
+  for(const it of tp.items){DICT[it.name]=it.name_en;DICT[it.criteria]=it.criteria_en}}
+ const r=await api("/api/state");S=r.state;SUM=r.summary;
+ for(const p of S.plans)if(p.chapter_en)DICT[p.chapter]=p.chapter_en;
+ if(S.project.name_en)DICT[S.project.name]=S.project.name_en;
+ $("#saveState").textContent=tr(r.saved?"已載入存檔":"示範資料（尚未儲存）");
+ $("#btnLang").textContent=(lang==="zh")?"English":"繁體中文";
+ await refresh();
+}catch(e){$("#view").innerHTML='<p class="warn">載入失敗：'+esc(e.message)+"</p>"}})();
+</script>
+</body>
+</html>
