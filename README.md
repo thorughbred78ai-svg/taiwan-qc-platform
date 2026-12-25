@@ -175,3 +175,10 @@ systemctl --user enable --now taiwan-qc-platform.socket
 - Document management is a register/reference index only; no file uploads. Photos are counts/checkboxes, not stored images
 - Template criteria are demo ranges, not specification values; adjust to the contract and approved plans before use
 - No electronic signature; form validity follows each agency's rules
+
+<!-- related-projects -->
+## 相關專案 / Related projects
+
+- 台灣水資源開放系列入口 / Taiwan Water Open Series portal: https://github.com/thorughbred78ai-svg/taiwan-water-open-series
+- 全部公開專案 / All public projects: https://github.com/thorughbred78ai-svg?tab=repositories
+- 創作者 / Creator: HHHuang（MIT License）
