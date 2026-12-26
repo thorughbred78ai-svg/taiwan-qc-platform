@@ -1,3 +1,19 @@
+# Taiwan QC Platform — Three-tier quality control, closed loop
+
+> **Pain point:** Paper QC forms lose defects between tiers. This digitizes self-inspection, supervision sampling and owner audit with auto registers and defect closure.
+
+[English](#english) | [繁體中文](#zh-tw)
+
+**One-line install:** `git clone https://github.com/thorughbred78ai-svg/taiwan-qc-platform && cd taiwan-qc-platform && cargo run --release → http://127.0.0.1:8912`
+
+![screenshot](docs/screenshot.png)
+
+**Ecosystem:** [Taiwan GIS AI](https://github.com/thorughbred78ai-svg/taiwan-gis-ai) · [Gov Data MCP](https://github.com/thorughbred78ai-svg/taiwan-gov-data-mcp) · [Showcase](https://thorughbred78ai-svg.github.io/)
+
+---
+
+<a id="zh-tw"></a>
+
 # 台灣公共工程三級品管平台（taiwan-qc-platform）
 
 [繁體中文](#繁體中文) | [English](#english)
