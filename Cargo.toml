@@ -1,6 +1,6 @@
 [package]
 name = "taiwan-qc-platform"
-version = "1.0.0"
+version = "1.0.1"
 edition = "2021"
 description = "Taiwan public-works three-tier quality control platform: self-inspection, supervision sampling, owner audit, summary register, defect closure loop (Rust axum)"
 license = "MIT"
