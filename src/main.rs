@@ -9,8 +9,7 @@
 // audit, supervision sign-off, or licensed engineer certification.
 
 #[cfg(feature = "mimalloc")]
-#[global_allocator]
-static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
+service_core::define_global_allocator!();
 
 use axum::{
     extract::DefaultBodyLimit,
@@ -259,25 +258,10 @@ pub struct State {
 // ---------------- dates ----------------
 
 fn days_from_civil(y: i64, m: i64, d: i64) -> i64 {
-    let y = if m <= 2 { y - 1 } else { y };
-    let era = if y >= 0 { y } else { y - 399 } / 400;
-    let yoe = y - era * 400;
-    let mp = (m + 9) % 12;
-    let doy = (153 * mp + 2) / 5 + d - 1;
-    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
-    era * 146097 + doe - 719468
+    tw_data_utils::days_from_civil(y, m as u32, d as u32)
 }
 fn civil_from_days(z: i64) -> (i64, i64, i64) {
-    let z = z + 719468;
-    let era = if z >= 0 { z } else { z - 146096 } / 146097;
-    let doe = z - era * 146097;
-    let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
-    let y = yoe + era * 400;
-    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
-    let mp = (5 * doy + 2) / 153;
-    let d = doy - (153 * mp + 2) / 5 + 1;
-    let m = if mp < 10 { mp + 3 } else { mp - 9 };
-    (if m <= 2 { y + 1 } else { y }, m, d)
+    { let (y, m, d) = tw_data_utils::civil_from_days(z); (y, m as i64, d as i64) }
 }
 fn parse_date(s: &str) -> Option<i64> {
     let p: Vec<&str> = s.split('-').collect();
@@ -951,43 +935,6 @@ async fn health() -> impl IntoResponse {
                 "version": env!("CARGO_PKG_VERSION")}))
 }
 
-// systemd socket activation + idle auto-exit (no extra dependencies).
-static LAST_ACTIVITY: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-fn idle_now_secs() -> u64 {
-    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_secs()).unwrap_or(0)
-}
-async fn track_activity(req: axum::extract::Request, next: axum::middleware::Next)
-    -> axum::response::Response {
-    LAST_ACTIVITY.store(idle_now_secs(), std::sync::atomic::Ordering::Relaxed);
-    next.run(req).await
-}
-fn spawn_idle_exit() {
-    LAST_ACTIVITY.store(idle_now_secs(), std::sync::atomic::Ordering::Relaxed);
-    let timeout: u64 = std::env::var("IDLE_TIMEOUT_SECS").ok()
-        .and_then(|v| v.parse().ok()).unwrap_or(600);
-    if timeout == 0 { return; }
-    std::thread::spawn(move || loop {
-        std::thread::sleep(std::time::Duration::from_secs(timeout.min(5).max(1)));
-        let last = LAST_ACTIVITY.load(std::sync::atomic::Ordering::Relaxed);
-        if idle_now_secs().saturating_sub(last) >= timeout {
-            println!("idle timeout ({timeout}s) reached, exiting");
-            std::process::exit(0);
-        }
-    });
-}
-async fn make_listener(addr: &str) -> std::io::Result<tokio::net::TcpListener> {
-    let listen_fds: i32 = std::env::var("LISTEN_FDS").ok()
-        .and_then(|v| v.parse().ok()).unwrap_or(0);
-    if listen_fds >= 1 {
-        use std::os::unix::io::FromRawFd;
-        let std_listener = unsafe { std::net::TcpListener::from_raw_fd(3) };
-        std_listener.set_nonblocking(true)?;
-        tokio::net::TcpListener::from_std(std_listener)
-    } else {
-        tokio::net::TcpListener::bind(&addr).await
-    }
-}
 
 #[tokio::main]
 async fn main() {
@@ -1001,16 +948,20 @@ async fn main() {
         .route("/api/defect/transition", post(api_transition))
         .route("/api/export", post(api_export))
         .layer(DefaultBodyLimit::max(MAX_BODY))
-        .layer(axum::middleware::from_fn(track_activity));
+        ;
     let port: u16 = std::env::var("PORT").ok().and_then(|v| v.parse().ok()).unwrap_or(8912);
-    let addr = std::env::var("BIND_ADDR").unwrap_or_else(|_| format!("127.0.0.1:{port}"));
+    let addr = service_core::resolve_bind(std::env::var("BIND_ADDR").ok().as_deref(), None, port);
     println!("taiwan-qc-platform listening on http://{addr}");
-    let listener = match make_listener(&addr).await {
+    let listener = match service_core::runtime::make_listener(&addr).await {
         Ok(v) => v,
         Err(e) => { eprintln!("error: cannot bind {addr}: {e} (address already in use or invalid; set PORT or BIND_ADDR to a free address)"); std::process::exit(1); }
     };
-    spawn_idle_exit();
-    if let Err(e) = axum::serve(listener, app).await { eprintln!("error: server failed: {e}"); std::process::exit(1); }
+    let activity = std::sync::Arc::new(service_core::Activity::new());
+    let idle_secs = service_core::idle_secs_from_env();
+    let app = service_core::runtime::with_activity_tracking(app, activity.clone());
+    if let Err(e) = axum::serve(listener, app)
+        .with_graceful_shutdown(service_core::runtime::shutdown_signal(activity, idle_secs))
+        .await { eprintln!("error: server failed: {e }"); std::process::exit(1); }
 }
 
 // ---------------- tests ----------------
