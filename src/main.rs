@@ -21,7 +21,6 @@ use axum::{
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use std::collections::{BTreeMap, HashSet};
-use std::net::SocketAddr;
 
 const INDEX: &str = include_str!("index.html");
 const MAX_BODY: usize = 2 * 1024 * 1024;
@@ -778,6 +777,191 @@ pub fn example_state() -> State {
     }
 }
 
+
+// ---------------- flagship: roles, audit readiness, integrity ----------------
+// Pain points addressed: cumbersome paperwork (derived register), records
+// that may not match reality (SHA-256 fingerprint + fail-without-defect and
+// hold-point findings), weak defect tracking (deadline risk buckets).
+// A fingerprint detects change against a recorded value; without a trusted
+// timestamp/signature it cannot prove authenticity (cannot_judge).
+
+#[derive(Clone, Debug, Serialize)]
+pub struct RoleInfo {
+    pub tier: i64, pub level: String, pub actor_zh: String, pub actor_en: String,
+    pub duties_zh: Vec<String>, pub duties_en: Vec<String>,
+    pub forms_zh: Vec<String>, pub forms_en: Vec<String>,
+}
+pub fn roles() -> Vec<RoleInfo> {
+    vec![
+        RoleInfo { tier: 1, level: "self".into(),
+            actor_zh: "施工團隊（承攬廠商）".into(), actor_en: "Contractor team".into(),
+            duties_zh: vec!["品質計畫".into(),"自主檢查".into(),"材料試驗".into(),"不合格品管制與改善".into()],
+            duties_en: vec!["Quality plan".into(),"Self-inspection".into(),"Material testing".into(),"Nonconformance control & improvement".into()],
+            forms_zh: vec!["自主檢查表".into(),"試驗報告".into(),"施工照片".into()],
+            forms_en: vec!["Self-inspection form".into(),"Test reports".into(),"Site photos".into()] },
+        RoleInfo { tier: 2, level: "supervision".into(),
+            actor_zh: "監造單位".into(), actor_en: "Supervision unit".into(),
+            duties_zh: vec!["監造計畫".into(),"抽查驗".into(),"材料設備抽驗".into(),"缺失追蹤與複查".into()],
+            duties_en: vec!["Supervision plan".into(),"Sampling inspections".into(),"Material/equipment sampling".into(),"Defect tracking & recheck".into()],
+            forms_zh: vec!["監造抽查表".into(),"抽驗紀錄".into(),"缺失改善追蹤表".into()],
+            forms_en: vec!["Supervision sampling form".into(),"Sampling records".into(),"Defect closure register".into()] },
+        RoleInfo { tier: 3, level: "owner".into(),
+            actor_zh: "主辦機關".into(), actor_en: "Owner agency".into(),
+            duties_zh: vec!["查驗".into(),"工程查核".into(),"品質稽核".into()],
+            duties_en: vec!["Verification".into(),"Project audit".into(),"Quality audit".into()],
+            forms_zh: vec!["主辦查驗表".into(),"查核缺失紀錄".into()],
+            forms_en: vec!["Owner verification form".into(),"Audit defect records".into()] },
+    ]
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct Finding {
+    pub code: String, pub severity: String, // critical|warning|cannot_judge
+    pub message: String, pub message_en: String, pub ref_id: String,
+}
+fn finding(code: &str, sev: &str, zh: String, en: String, ref_id: &str) -> Finding {
+    Finding { code: code.into(), severity: sev.into(), message: zh, message_en: en,
+              ref_id: ref_id.into() }
+}
+
+pub fn state_fingerprint(s: &State) -> String {
+    use sha2::{Digest, Sha256};
+    let bytes = serde_json::to_vec(s).unwrap_or_default();
+    Sha256::digest(&bytes).iter().map(|b| format!("{b:02x}")).collect()
+}
+
+pub fn audit_readiness(s: &State, today: i64) -> serde_json::Value {
+    let mut findings: Vec<Finding> = Vec::new();
+    let (mut n_self, mut n_sup, mut n_owner) = (0i64, 0i64, 0i64);
+    for i in &s.inspections {
+        match i.level.as_str() { "self" => n_self += 1, "supervision" => n_sup += 1,
+                                 "owner" => n_owner += 1, _ => {} }
+    }
+    let mut missing_tiers: Vec<&str> = Vec::new();
+    for (lvl, n, zh, en) in [("self", n_self, "第一級自主檢查", "Tier-1 self-inspection"),
+                             ("supervision", n_sup, "第二級監造抽查", "Tier-2 supervision sampling"),
+                             ("owner", n_owner, "第三級主辦查驗", "Tier-3 owner verification")] {
+        if n == 0 { missing_tiers.push(lvl);
+            findings.push(finding("missing_tier", "cannot_judge",
+                format!("尚無{zh}紀錄，該層級無法判讀（cannot_judge，不代表合格）"),
+                format!("No {en} records; that tier is cannot_judge, not a pass"), lvl)); }
+    }
+    // document completeness: required register categories
+    let required = ["plan", "inspection", "test", "photo", "meeting"];
+    let present: Vec<&str> = required.iter().cloned()
+        .filter(|c| s.documents.iter().any(|d| &d.category == c)).collect();
+    let missing_cats: Vec<&str> = required.iter().cloned()
+        .filter(|c| !present.contains(c)).collect();
+    for c in &missing_cats {
+        findings.push(finding("missing_document_category", "warning",
+            format!("文件清冊缺「{c}」類別，查核時文件完整性不足"),
+            format!("Document register has no \"{c}\" category; audit file is incomplete"), c));
+    }
+    let doc_pct = present.len() as f64 * 100.0 / required.len() as f64;
+    // defect deadline risk
+    let (mut overdue, mut due_soon, mut no_due, mut open_major) = (0i64, 0i64, 0i64, 0i64);
+    let mut closure_days: Vec<i64> = Vec::new();
+    for d in &s.defects {
+        if d.status != "closed" {
+            if d.severity == "major" { open_major += 1;
+                findings.push(finding("open_major_defect", "critical",
+                    format!("重大缺失未結案：{}", d.title),
+                    format!("Major defect still open: {}", d.title), &d.id)); }
+            match parse_date(&d.due_date) {
+                None => { no_due += 1;
+                    findings.push(finding("defect_no_due_date", "cannot_judge",
+                        format!("缺失未定改善期限，逾期與否無法判讀：{}", d.title),
+                        format!("Defect has no due date; overdue status is cannot_judge: {}", d.title), &d.id)); }
+                Some(due) if due < today => { overdue += 1;
+                    findings.push(finding("defect_overdue", "critical",
+                        format!("缺失逾期 {} 天未結案：{}", today - due, d.title),
+                        format!("Defect {} days overdue: {}", today - due, d.title), &d.id)); }
+                Some(due) if due - today <= 7 => { due_soon += 1;
+                    findings.push(finding("defect_due_soon", "warning",
+                        format!("缺失將於 {} 天內到期：{}", due - today, d.title),
+                        format!("Defect due in {} days: {}", due - today, d.title), &d.id)); }
+                _ => {}
+            }
+        } else if let (Some(f), Some(c)) = (parse_date(&d.found_date), parse_date(&d.closed_date)) {
+            if c >= f { closure_days.push(c - f); }
+        }
+    }
+    // record-consistency: failed forms/items with no linked defect; hold fails
+    let linked: HashSet<&str> = s.defects.iter().map(|d| d.source_inspection.as_str()).collect();
+    let (mut fail_no_defect, mut hold_fail, mut photo_missing_forms, mut drafts) = (0i64, 0i64, 0i64, 0i64);
+    for i in &s.inspections {
+        if i.status == "draft" { drafts += 1; }
+        let has_fail = i.status == "fail" || i.results.iter().any(|r| r.result == "fail");
+        if has_fail && !linked.contains(i.id.as_str()) { fail_no_defect += 1;
+            findings.push(finding("fail_without_defect", "warning",
+                format!("檢查表 {} 有不合格項目但未開立缺失追蹤", i.id),
+                format!("Form {} has failed items but no linked defect", i.id), &i.id)); }
+        let issues = check_inspection(i);
+        if issues.iter().any(|x| x.code == "hold_not_passed") { hold_fail += 1;
+            findings.push(finding("hold_point_not_passed", "critical",
+                format!("檢查表 {} 檢驗停留點未通過，不得進入下一階段", i.id),
+                format!("Form {} hold point not passed; do not proceed", i.id), &i.id)); }
+        if issues.iter().any(|x| x.code == "photo_missing" || x.code == "no_photo") {
+            photo_missing_forms += 1; }
+    }
+    let plans_total = s.plans.len() as i64;
+    let plans_approved = s.plans.iter().filter(|p| p.status == "approved").count() as i64;
+    if plans_total > 0 && plans_approved < plans_total {
+        findings.push(finding("plans_not_approved", "warning",
+            format!("品質/監造計畫僅 {plans_approved}/{plans_total} 章核定"),
+            format!("Only {plans_approved}/{plans_total} plan chapters approved"), ""));
+    }
+    let empty = s.inspections.is_empty();
+    let score: Option<f64> = if empty { None } else {
+        let mut sc = 100.0f64;
+        sc -= (overdue as f64 * 10.0).min(30.0);
+        sc -= (open_major as f64 * 8.0).min(24.0);
+        sc -= (no_due as f64 * 5.0).min(15.0);
+        sc -= missing_cats.len() as f64 * 6.0;
+        sc -= missing_tiers.len() as f64 * 10.0;
+        sc -= (fail_no_defect as f64 * 8.0).min(16.0);
+        sc -= (hold_fail as f64 * 10.0).min(20.0);
+        if plans_total > 0 { sc -= (1.0 - plans_approved as f64 / plans_total as f64) * 15.0; }
+        sc -= drafts as f64 / s.inspections.len() as f64 * 10.0;
+        Some((sc.max(0.0) * 10.0).round() / 10.0)
+    };
+    let status = if empty { "cannot_judge" }
+        else if findings.iter().any(|f| f.severity == "critical" || f.severity == "warning") {
+            "attention" } else { "ready" };
+    let avg_closure: Option<f64> = if closure_days.is_empty() { None } else {
+        Some((closure_days.iter().sum::<i64>() as f64 / closure_days.len() as f64 * 10.0).round() / 10.0) };
+    let open_total = s.defects.iter().filter(|d| d.status != "closed").count() as i64;
+    json!({
+        "status": status,
+        "score_pct": score,
+        "score_note_zh": "就緒分數為本平台彙整指標，非官方查核分數；無檢查紀錄時 cannot_judge，不給分",
+        "score_note_en": "Readiness score is a platform indicator, not an official audit score; with no inspection records it is cannot_judge and unscored",
+        "findings": findings,
+        "tiers": {"self": n_self, "supervision": n_sup, "owner": n_owner,
+                  "missing_tiers": missing_tiers},
+        "documents": {"required_categories": required, "present_categories": present,
+                      "missing_categories": missing_cats, "completeness_pct": doc_pct,
+                      "total": s.documents.len()},
+        "deadlines": {"overdue": overdue, "due_soon_7d": due_soon,
+                      "no_due_date": no_due, "open_major": open_major, "open_total": open_total},
+        "statistics": {"avg_closure_days": avg_closure,
+                       "closure_sample": closure_days.len(),
+                       "draft_inspections": drafts,
+                       "fail_without_defect": fail_no_defect,
+                       "hold_point_failures": hold_fail,
+                       "photo_missing_forms": photo_missing_forms},
+        "integrity": {"algorithm": "SHA-256",
+                      "state_sha256": state_fingerprint(s),
+                      "records": {"inspections": s.inspections.len(),
+                                  "defects": s.defects.len(),
+                                  "documents": s.documents.len()},
+                      "note_zh": "指紋可比對紀錄是否被更動；無可信時間戳/電子簽章時，真實性 cannot_judge",
+                      "note_en": "Fingerprint detects change vs a recorded value; without a trusted timestamp/signature, authenticity is cannot_judge"},
+        "cannot_judge_note": "cannot_judge 不代表合格/安全；缺紀錄不臆測",
+        "is_synthetic": s.project.is_synthetic,
+    })
+}
+
 // ---------------- persistence (fixed filename, atomic write) ----------------
 
 fn data_file() -> std::path::PathBuf {
@@ -871,15 +1055,18 @@ fn err(msg: impl Into<String>) -> (StatusCode, Json<serde_json::Value>) {
 async fn api_templates() -> impl IntoResponse { Json(json!({"templates": templates()})) }
 async fn api_example() -> impl IntoResponse {
     let s = example_state();
-    Json(json!({"state": s, "summary": summarize(&s, today_days())}))
+    Json(json!({"state": s, "summary": summarize(&s, today_days()),
+               "readiness": audit_readiness(&s, today_days())}))
 }
 async fn api_get_state() -> impl IntoResponse {
     match load_state() {
         Some(s) => Json(json!({"state": s, "saved": true,
-                               "summary": summarize(&s, today_days())})),
+                               "summary": summarize(&s, today_days()),
+                               "readiness": audit_readiness(&s, today_days())})),
         None => { let s = example_state();
                   Json(json!({"state": s, "saved": false,
-                              "summary": summarize(&s, today_days())})) }
+                              "summary": summarize(&s, today_days()),
+                              "readiness": audit_readiness(&s, today_days())})) }
     }
 }
 async fn api_put_state(Json(s): Json<State>) -> impl IntoResponse {
@@ -899,7 +1086,8 @@ async fn api_analyze(Json(req): Json<AnalyzeReq>) -> impl IntoResponse {
     let today = parse_date(&req.today).unwrap_or_else(today_days);
     let checks: BTreeMap<String, Vec<Issue>> = req.state.inspections.iter()
         .map(|i| (i.id.clone(), check_inspection(i))).collect();
-    Json(json!({"summary": summarize(&req.state, today), "checks": checks})).into_response()
+    Json(json!({"summary": summarize(&req.state, today), "checks": checks,
+                "readiness": audit_readiness(&req.state, today)})).into_response()
 }
 
 #[derive(Deserialize)]
@@ -930,6 +1118,21 @@ async fn api_export(Json(req): Json<ExportReq>) -> impl IntoResponse {
                 "filename": format!("qc-{}.csv", req.kind)})).into_response()
 }
 
+async fn api_roles() -> impl IntoResponse {
+    Json(json!({"roles": roles(),
+        "note_zh": "三級品管角色分工；本平台不取代主辦機關查核、監造簽認或技師簽證",
+        "note_en": "Three-tier QC roles; this platform does not replace agency audit, supervision sign-off, or licensed engineer certification",
+        "creator": "HHHuang", "license": "MIT"}))
+}
+async fn api_readiness_get() -> impl IntoResponse {
+    let (s, saved) = match load_state() { Some(s) => (s, true), None => (example_state(), false) };
+    Json(json!({"saved": saved, "readiness": audit_readiness(&s, today_days())}))
+}
+async fn api_readiness_post(Json(req): Json<AnalyzeReq>) -> impl IntoResponse {
+    if let Err(m) = validate(&req.state) { return err(m).into_response(); }
+    let today = parse_date(&req.today).unwrap_or_else(today_days);
+    Json(json!({"readiness": audit_readiness(&req.state, today)})).into_response()
+}
 async fn health() -> impl IntoResponse {
     Json(json!({"status": "ok", "service": "taiwan-qc-platform",
                 "version": env!("CARGO_PKG_VERSION")}))
@@ -980,6 +1183,8 @@ async fn main() {
         .route("/api/analyze", post(api_analyze))
         .route("/api/defect/transition", post(api_transition))
         .route("/api/export", post(api_export))
+        .route("/api/roles", get(api_roles))
+        .route("/api/readiness", get(api_readiness_get).post(api_readiness_post))
         .layer(DefaultBodyLimit::max(MAX_BODY))
         ;
     let port: u16 = std::env::var("PORT").ok().and_then(|v| v.parse().ok()).unwrap_or(8912);
@@ -1133,5 +1338,60 @@ mod tests {
             assert!(!t.items.is_empty());
             assert!(t.items.iter().all(|i| !i.name_en.is_empty() && !i.criteria_en.is_empty()));
         }
+    }
+
+    #[test]
+    fn flagship_readiness_example() {
+        let s = example_state();
+        let r = audit_readiness(&s, parse_date("2026-12-25").unwrap());
+        assert_eq!(r["status"], "attention"); // overdue + open major in demo data
+        assert!(r["score_pct"].as_f64().unwrap() < 100.0);
+        assert_eq!(r["tiers"]["self"], 6);
+        assert_eq!(r["tiers"]["owner"], 1);
+        assert_eq!(r["deadlines"]["overdue"], 2);
+        assert_eq!(r["deadlines"]["open_major"], 1);
+        assert_eq!(r["documents"]["completeness_pct"], 100.0);
+        assert_eq!(r["statistics"]["avg_closure_days"], 4.0); // d1: 11-04 -> 11-08
+        assert_eq!(r["integrity"]["state_sha256"].as_str().unwrap().len(), 64);
+        let codes: Vec<&str> = r["findings"].as_array().unwrap().iter()
+            .map(|f| f["code"].as_str().unwrap()).collect();
+        assert!(codes.contains(&"defect_overdue"), "{codes:?}");
+        assert!(codes.contains(&"plans_not_approved"), "{codes:?}");
+    }
+
+    #[test]
+    fn flagship_readiness_empty_is_cannot_judge() {
+        let r = audit_readiness(&State::default(), today());
+        assert_eq!(r["status"], "cannot_judge");
+        assert!(r["score_pct"].is_null());
+        assert_eq!(r["tiers"]["missing_tiers"].as_array().unwrap().len(), 3);
+        assert_eq!(r["documents"]["missing_categories"].as_array().unwrap().len(), 5);
+        assert!(r["statistics"]["avg_closure_days"].is_null());
+    }
+
+    #[test]
+    fn flagship_fingerprint_and_roles() {
+        let mut s = example_state();
+        let a = state_fingerprint(&s);
+        assert_eq!(a, state_fingerprint(&example_state())); // deterministic
+        s.defects[0].title.push_str("改");
+        assert_ne!(a, state_fingerprint(&s)); // tamper-evident vs recorded value
+        let rs = roles();
+        assert_eq!(rs.len(), 3);
+        assert_eq!((rs[0].level.as_str(), rs[1].level.as_str(), rs[2].level.as_str()),
+                   ("self", "supervision", "owner"));
+    }
+
+    #[test]
+    fn flagship_fail_without_defect_and_no_due() {
+        let mut s = example_state();
+        s.defects.retain(|d| d.source_inspection != "i6"); // unlink i6 failure
+        s.defects[0].due_date = String::new();
+        if s.defects[0].status == "closed" { s.defects[0].status = "open".into(); }
+        let r = audit_readiness(&s, today());
+        let codes: Vec<&str> = r["findings"].as_array().unwrap().iter()
+            .map(|f| f["code"].as_str().unwrap()).collect();
+        assert!(codes.contains(&"fail_without_defect"), "{codes:?}");
+        assert!(codes.contains(&"defect_no_due_date"), "{codes:?}");
     }
 }

@@ -126,7 +126,7 @@ div[style*="background:#f6f8fa"],div[style*="background:#ecfeff"],div[style*="ba
 "use strict";
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-let S=null,TPL=[],SUM=null,CHECKS={},tab="dash",editing=null,docQ="",docCat="all",dirty=false;
+let S=null,TPL=[],SUM=null,CHECKS={},READY=null,tab="dash",editing=null,docQ="",docCat="all",dirty=false;
 let lang=localStorage.getItem("qc-lang")||"zh";
 const todayStr=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
 const uid=p=>p+Date.now().toString(36)+Math.floor(Math.random()*999);
@@ -134,7 +134,7 @@ function toast(m){const t=$("#toast");t.textContent=tr(m);t.style.display="block
 async function api(path,opt){const r=await fetch(path,opt);const j=await r.json();if(!r.ok)throw new Error(j.error||r.status);return j}
 function markDirty(){dirty=true;$("#saveState").textContent=tr("未儲存變更")}
 async function refresh(){const r=await api("/api/analyze",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({state:S,today:todayStr()})});
- SUM=r.summary;CHECKS=r.checks;for(const k in CHECKS)for(const i of CHECKS[k])DICT[i.message]=i.message_en;dictKeys=null;render()}
+ SUM=r.summary;CHECKS=r.checks;READY=r.readiness||null;for(const k in CHECKS)for(const i of CHECKS[k])DICT[i.message]=i.message_en;dictKeys=null;render()}
 async function mutate(){markDirty();try{await refresh()}catch(e){toast("檢核失敗："+e.message)}}
 const tplOf=id=>TPL.find(t=>t.id===id)||{work:id,work_en:id,items:[]};
 const LV={self:"自主檢查",supervision:"監造抽查",owner:"主辦查驗"};
@@ -168,6 +168,19 @@ function vDash(){
  </div>
  ${overdue.length?`<div class="card"><h3 class="warn">逾期未改善缺失</h3><table><tr><th>缺失</th><th>等級</th><th>期限</th><th>狀態</th></tr>
   ${overdue.map(d=>`<tr><td>${esc(d.title)}</td><td>${SEV[d.severity]||d.severity}</td><td class="warn">${d.due_date}</td><td>${DS[d.status]}</td></tr>`).join("")}</table></div>`:""}
+ ${READY?`<div class="card"><h3>查核就緒度（旗艦）</h3>
+  <div class="grid">
+   <div><div class="mut">狀態</div><div class="big ${READY.status==="ready"?"ok":READY.status==="cannot_judge"?"amber":"warn"}">${READY.status==="cannot_judge"?"cannot_judge":READY.status==="ready"?"就緒":"需注意"}</div>
+    <div class="mut">就緒分數 ${READY.score_pct==null?"cannot_judge":READY.score_pct+"%"}（非官方查核分數）</div></div>
+   <div><div class="mut">文件完整性</div><div class="big">${READY.documents.completeness_pct}%</div>
+    <div class="mut">缺類別：${READY.documents.missing_categories.join("、")||"無"}</div></div>
+   <div><div class="mut">期限風險</div><div class="big ${READY.deadlines.overdue?"warn":"ok"}">${READY.deadlines.overdue}</div>
+    <div class="mut">逾期・7天內到期 ${READY.deadlines.due_soon_7d}・未定期限 ${READY.deadlines.no_due_date}・重大未結 ${READY.deadlines.open_major}</div></div>
+   <div><div class="mut">平均結案天數</div><div class="big">${READY.statistics.avg_closure_days==null?"cannot_judge":READY.statistics.avg_closure_days}</div>
+    <div class="mut">樣本 ${READY.statistics.closure_sample} 件・不合格未開缺失 ${READY.statistics.fail_without_defect}・停留點未通過 ${READY.statistics.hold_point_failures}</div></div>
+  </div>
+  ${READY.findings.length?READY.findings.slice(0,8).map(f=>`<div class="issue">${f.severity==="cannot_judge"?"cannot_judge｜":""}${esc(f.message)}</div>`).join(""):'<p class="ok">無查核提醒。</p>'}
+  <p class="mut">紀錄指紋 SHA-256：<code>${esc(READY.integrity.state_sha256.slice(0,16))}…</code>（比對更動用；無可信時間戳/簽章時真實性 cannot_judge）</p></div>`:""}
  <div class="card"><h3>缺失趨勢（每月開立 / 結案）</h3>
   ${s.trend.length?`<div class="trend">${s.trend.map(t=>`<div class="col"><div class="bars">
     <div class="b bf" style="height:${t.found/maxT*100}px" title="${t.month}"></div>
@@ -491,7 +504,13 @@ const DICT={
 "品質檢討會議紀錄（示範）":"Quality review minutes (demo)",
 "監造抽查開立":"Opened by supervision sampling","調整墊塊":"Adjusted spacers","申請複查":"Recheck requested",
 "複查合格":"Recheck passed","自主檢查不合格":"Self-inspection failed","重新調整管底高程":"Re-grading invert",
-"查驗開立":"Opened at verification","重新整平":"Re-levelled"
+"查驗開立":"Opened at verification","重新整平":"Re-levelled",
+"查核就緒度（旗艦）":"Audit readiness (flagship)","狀態":"Status","就緒":"Ready","需注意":"Attention",
+"就緒分數":"Readiness score","（非官方查核分數）":"(not an official audit score)","文件完整性":"Document completeness",
+"缺類別：":"Missing categories: ","無":"none","期限風險":"Deadline risk","逾期・7天內到期":"overdue · due in 7d",
+"・未定期限":" · no due date","・重大未結":" · open major","平均結案天數":"Avg. closure days","樣本":"sample",
+"件・不合格未開缺失":" · fail without defect","・停留點未通過":" · hold-point failures","無查核提醒。":"No audit findings.",
+"紀錄指紋 SHA-256：":"Record fingerprint SHA-256: ","（比對更動用；無可信時間戳/簽章時真實性 cannot_judge）":"(change detection; without trusted timestamp/signature authenticity is cannot_judge)"
 };
 let dictKeys=null;
 function tr(s){if(lang!=="en"||typeof s!=="string")return s;

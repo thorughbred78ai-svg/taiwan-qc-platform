@@ -18,3 +18,11 @@ Creator: HHHuang. License: MIT.
 - Verification: cargo check/build + service restart + curl (see batch
   report); cargo audit (RustSec) run this batch. Not committed/pushed
   pending Frank confirmation.
+
+- Flagship v1.1.0 upgrade (2026-12-31, pending Frank confirmation, not
+  committed/pushed): existing taiwan-qc-platform (8912 socket) upgraded in
+  place instead of a duplicate project; isolated verification on port
+  8941. Added /api/roles, /api/readiness (document completeness, deadline
+  risk, missing-tier cannot_judge, SHA-256 fingerprint, statistics),
+  dashboard readiness card; screenshot retaken from the live local UI.
+  Creator HHHuang, MIT, no personal data collected, 127.0.0.1 only.

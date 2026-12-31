@@ -4,6 +4,15 @@ All notable changes to taiwan-qc-platform are documented here.
 Format: Keep a Changelog; versioning: SemVer.
 
 ## [Unreleased]
+- Flagship v1.1.0 (pending Frank confirmation, not committed/pushed): audit
+  readiness (`GET/POST /api/readiness`) — document-register completeness,
+  defect deadline risk (overdue / due in 7 days / no due date =
+  cannot_judge), missing-tier cannot_judge, fail-without-defect and
+  hold-point findings, closure statistics, SHA-256 record fingerprint
+  (change detection only; authenticity cannot_judge without trusted
+  timestamp/signature); three-tier roles (`GET /api/roles`); dashboard
+  readiness card. Readiness score is a platform indicator, not an
+  official audit score; empty records score cannot_judge, never 0/100.
 - hh-spec-v2 unified-spec migration (docs/CI/checker; no behaviour change).
 
 ## Unreleased

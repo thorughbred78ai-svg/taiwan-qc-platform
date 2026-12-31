@@ -28,6 +28,9 @@ curl http://127.0.0.1:8912/api/health
 | POST | `/api/analyze` | 總表彙整+逐表填寫檢核（不存檔） | {state,today?:"YYYY-MM-DD"} | JSON {summary,checks{inspection_id:[{code,item_id,message,message_en}]}} |
 | POST | `/api/defect/transition` | 缺失狀態流轉（回傳更新後缺失，不存檔） | {defect,to,note?,date:"YYYY-MM-DD"} | JSON {defect} |
 | POST | `/api/export` | CSV匯出 | {kind:"summary|inspections|defects|documents",state} | JSON {content,filename} |
+| GET | `/api/roles` | 三級品管角色分工（一級自主/二級監造/三級主辦） | - | JSON {roles[{tier,level,actor_zh/en,duties,forms}]} |
+| GET | `/api/readiness` | 查核就緒度（存檔或示範，標 saved） | - | JSON {saved,readiness} |
+| POST | `/api/readiness` | 查核就緒度（不存檔）：文件完整性、期限風險、缺層級 cannot_judge、SHA-256 紀錄指紋、統計 | {state,today?} | JSON {readiness{status,score_pct,findings,tiers,documents,deadlines,statistics,integrity}} |
 
 ## curl 範例 / Examples
 
@@ -36,6 +39,8 @@ curl http://127.0.0.1:8912/api/health
 curl http://127.0.0.1:8912/api/templates
 curl http://127.0.0.1:8912/api/example
 curl http://127.0.0.1:8912/api/state
+curl http://127.0.0.1:8912/api/roles
+curl http://127.0.0.1:8912/api/readiness
 # analyze/export/transition需帶完整state或defect物件，先由/api/example或/api/state取得再修改送回
 ```
 
