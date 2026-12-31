@@ -4,6 +4,19 @@ All notable changes to taiwan-qc-platform are documented here.
 Format: Keep a Changelog; versioning: SemVer.
 
 ## [Unreleased]
+- PCCES plan generator main-system module v1.2.0 (pending Frank
+  confirmation, not committed/pushed): parse PCCES BOQ CSV/TSV/XML
+  (XXE-rejecting, item/char caps), classify pay items against a 19-class
+  seed catalog (keyword, then PCCES code prefix; unmatched =
+  cannot_judge), estimate inspection lots from quantities (seed basis,
+  not formal spec frequency), and generate supervision / quality /
+  construction plan Markdown drafts plus quality-standard, material,
+  self-inspection, supervision-sampling, owner-audit, hold-point and
+  submittal tables (JSON + CSV). Endpoints `/api/pcces/catalog|example|plan`;
+  homepage entry card with file/paste input and downloads. Formal
+  standards/frequencies/chapters remain to be tabled division-by-division
+  against the contract specification (roadmap in docs/PCCES-PLAN.md);
+  drafts do not replace sign-off/audit/certification.
 - Flagship v1.1.0 (pending Frank confirmation, not committed/pushed): audit
   readiness (`GET/POST /api/readiness`) — document-register completeness,
   defect deadline risk (overdue / due in 7 days / no due date =

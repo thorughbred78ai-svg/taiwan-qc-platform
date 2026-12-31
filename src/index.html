@@ -561,6 +561,49 @@ $("#btnLang").onclick=()=>{lang=(lang==="zh")?"en":"zh";localStorage.setItem("qc
  await refresh();
 }catch(e){$("#view").innerHTML='<p class="warn">載入失敗：'+esc(e.message)+"</p>"}})();
 </script>
+
+<!-- PCCES plan generator v1.2.0 -->
+<section id="pcces-card" style="margin:16px;padding:14px;border:1px solid var(--border,#8884);border-radius:12px;background:var(--surface,transparent);color:var(--text,inherit)" aria-label="PCCES plan generator">
+<h2>PCCES 計畫書產生器 / PCCES Plan Generator（v1.2.0）</h2>
+<p>貼上或選擇 PCCES 預算書匯出檔（CSV/TSV/XML，僅本機處理、不上傳），自動對照工項並產生監造計畫書、品質計畫書、施工計畫書草稿與檢查／抽查／停留點表格。種子目錄標準與頻率待依契約施工規範逐章核定；未對照工項為 cannot_judge，不代表不需檢查。勿貼個資／機密。</p>
+<p><label>工程名稱 <input id="pccesName" placeholder="合成示範工程"></label>
+<label>施工規範版本 <input id="pccesSpec" placeholder="未填＝cannot_judge"></label>
+<label>檔案 <input id="pccesFile" type="file" accept=".csv,.tsv,.xml,.txt"></label></p>
+<textarea id="pccesInput" rows="8" style="width:100%;box-sizing:border-box" placeholder="項次,PCCES編碼,項目及說明,單位,數量,單價,複價,備註"></textarea>
+<p><button id="pccesExample" type="button">載入合成範例</button>
+<button id="pccesRun" type="button">產生三計畫草稿</button>
+<button id="pccesDlQ" type="button" disabled>下載品質計畫</button>
+<button id="pccesDlS" type="button" disabled>下載監造計畫</button>
+<button id="pccesDlC" type="button" disabled>下載施工計畫</button>
+<button id="pccesDlCsv" type="button" disabled>下載表格CSV</button></p>
+<pre id="pccesOut" style="white-space:pre-wrap;font-size:13px">尚未執行 / Not run yet</pre>
+</section>
+<script>
+(function(){
+var docs=null;
+function dl(name,text){var b=new Blob([text],{type:'text/plain;charset=utf-8'});var a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;a.click();setTimeout(function(){URL.revokeObjectURL(a.href)},2000);}
+document.getElementById('pccesFile').addEventListener('change',function(e){var f=e.target.files[0];if(!f)return;f.text().then(function(t){document.getElementById('pccesInput').value=t;});});
+document.getElementById('pccesExample').addEventListener('click',function(){fetch('/api/pcces/example').then(function(r){return r.json()}).then(function(j){document.getElementById('pccesInput').value=j.content;document.getElementById('pccesOut').textContent=j.note_zh;});});
+document.getElementById('pccesRun').addEventListener('click',function(){
+ var body={format:'auto',content:document.getElementById('pccesInput').value,project:{name:document.getElementById('pccesName').value,spec_version:document.getElementById('pccesSpec').value}};
+ fetch('/api/pcces/plan',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)}).then(function(r){return r.json().then(function(j){return{ok:r.ok,j:j}})})
+ .then(function(x){var out=document.getElementById('pccesOut');
+  if(!x.ok){out.textContent='錯誤 / Error: '+(x.j.error||'cannot_judge');return;}
+  docs=x.j.documents;
+  ['pccesDlQ','pccesDlS','pccesDlC','pccesDlCsv'].forEach(function(id){document.getElementById(id).disabled=false;});
+  var sm=x.j.summary,t=x.j.tables;
+  out.textContent='工項 '+sm.total_items+'｜對照 '+sm.matched+'｜編碼對照 '+sm.code_only+'｜管理費 '+sm.management+'｜未對照 cannot_judge '+sm.unmatched_cannot_judge+'｜類別 '+sm.categories+
+   '\n品質管理標準 '+t.quality_standards.length+' 列｜監造抽查 '+t.supervision_sampling.length+' 列｜停留點 '+t.hold_points.length+' 處｜送審 '+t.submittals.length+' 項'+
+   '\n'+x.j.limits_zh+'\n\n'+x.j.items.map(function(i){return i.no+' '+i.name+' → '+i.category+' ['+i.match_status+'] 批數 '+(i.estimated_lots==null?'cannot_judge':i.estimated_lots)}).join('\n');
+ }).catch(function(e){document.getElementById('pccesOut').textContent='cannot_judge: '+e.message;});
+});
+document.getElementById('pccesDlQ').addEventListener('click',function(){if(docs)dl('品質計畫書草稿.md',docs.quality_plan_md)});
+document.getElementById('pccesDlS').addEventListener('click',function(){if(docs)dl('監造計畫書草稿.md',docs.supervision_plan_md)});
+document.getElementById('pccesDlC').addEventListener('click',function(){if(docs)dl('施工計畫書草稿.md',docs.construction_plan_md)});
+document.getElementById('pccesDlCsv').addEventListener('click',function(){if(docs)dl('pcces-tables.csv',docs.tables_csv)});
+})();
+</script>
+
 <!-- batchC flagship parity: theme toggle + AI status + i18n6 (partial) -->
 <section id="batchc-card" style="margin:16px;padding:14px;border:1px solid var(--border,#8884);border-radius:12px;background:var(--surface,transparent);color:var(--text,inherit)" aria-label="Local AI status and evidence labelling">
 <h2 data-i18n6="title">本機 AI 狀態 / Local AI Status</h2>

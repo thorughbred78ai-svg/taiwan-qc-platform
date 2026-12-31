@@ -30,6 +30,9 @@ curl http://127.0.0.1:8912/api/health
 | POST | `/api/export` | CSV匯出 | {kind:"summary|inspections|defects|documents",state} | JSON {content,filename} |
 | GET | `/api/roles` | 三級品管角色分工（一級自主/二級監造/三級主辦） | - | JSON {roles[{tier,level,actor_zh/en,duties,forms}]} |
 | GET | `/api/readiness` | 查核就緒度（存檔或示範，標 saved） | - | JSON {saved,readiness} |
+| GET | `/api/pcces/catalog` | PCCES 種子對照目錄與綱要規範逐章建表路線 | - | JSON {rules[],roadmap_zh} |
+| GET | `/api/pcces/example` | 合成示範 PCCES CSV | - | JSON {format,content} |
+| POST | `/api/pcces/plan` | PCCES 工項對照並產生監造/品質/施工計畫草稿與檢查抽查表 | {format:"auto|csv|tsv|xml",content,project{name,owner,supervisor,contractor,location,duration,spec_version}} | JSON {summary,items,tables,documents{quality_plan_md,supervision_plan_md,construction_plan_md,tables_csv}} |
 | POST | `/api/readiness` | 查核就緒度（不存檔）：文件完整性、期限風險、缺層級 cannot_judge、SHA-256 紀錄指紋、統計 | {state,today?} | JSON {readiness{status,score_pct,findings,tiers,documents,deadlines,statistics,integrity}} |
 
 ## curl 範例 / Examples
@@ -41,6 +44,8 @@ curl http://127.0.0.1:8912/api/example
 curl http://127.0.0.1:8912/api/state
 curl http://127.0.0.1:8912/api/roles
 curl http://127.0.0.1:8912/api/readiness
+curl http://127.0.0.1:8912/api/pcces/catalog
+curl http://127.0.0.1:8912/api/pcces/example
 # analyze/export/transition需帶完整state或defect物件，先由/api/example或/api/state取得再修改送回
 ```
 

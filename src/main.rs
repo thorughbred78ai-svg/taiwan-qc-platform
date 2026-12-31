@@ -1046,6 +1046,20 @@ fn export_csv(s: &State, kind: &str) -> String {
     out
 }
 
+// ---------------- PCCES plan generator (v1.2.0 main-system module) ----------------
+mod pcces;
+async fn api_pcces_catalog() -> impl IntoResponse { Json(pcces::catalog_json()) }
+async fn api_pcces_example() -> impl IntoResponse {
+    Json(json!({"format": "csv", "content": pcces::example_csv(),
+        "note_zh": "合成示範 PCCES 工項，非正式預算書", "creator": "HHHuang", "license": "MIT"}))
+}
+async fn api_pcces_plan(Json(req): Json<pcces::PccesReq>) -> impl IntoResponse {
+    match pcces::generate(&req) {
+        Ok(v) => Json(v).into_response(),
+        Err(m) => err(m).into_response(),
+    }
+}
+
 // ---------------- API ----------------
 
 fn err(msg: impl Into<String>) -> (StatusCode, Json<serde_json::Value>) {
@@ -1185,6 +1199,9 @@ async fn main() {
         .route("/api/export", post(api_export))
         .route("/api/roles", get(api_roles))
         .route("/api/readiness", get(api_readiness_get).post(api_readiness_post))
+        .route("/api/pcces/catalog", get(api_pcces_catalog))
+        .route("/api/pcces/example", get(api_pcces_example))
+        .route("/api/pcces/plan", post(api_pcces_plan))
         .layer(DefaultBodyLimit::max(MAX_BODY))
         ;
     let port: u16 = std::env::var("PORT").ok().and_then(|v| v.parse().ok()).unwrap_or(8912);
