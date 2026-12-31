@@ -18,7 +18,7 @@ use serde_json::json;
 use std::collections::BTreeMap;
 
 pub const MAX_PCCES_ITEMS: usize = 5000;
-pub const MAX_PCCES_CHARS: usize = 1_500_000;
+pub const MAX_PCCES_CHARS: usize = 6_000_000;
 
 #[derive(Clone, Debug, Default, Deserialize, Serialize)]
 pub struct PccesProject {
@@ -85,7 +85,7 @@ const STD: &str = "依契約圖說、施工規範核定值（種子目錄未載�
 pub fn catalog() -> Vec<Rule> {
     vec![
         Rule { id:"management", category:"間接／管理費用（非檢驗工項）", category_en:"Indirect / management (non-inspection)",
-            division:"01", keywords:&["間接工程","品管費","安全衛生","保險費","稅捐","營業稅","管理費","利潤","合計","總價"],
+            division:"01", keywords:&["間接工程","品管費","品質管理，試驗","安全衛生","保險費","稅捐","營業稅","管理費","利潤","合計","總價"],
             code_prefixes:&[], material:&[], construction:&["核對計價依據與契約約定"], standard:STD,
             frequency:"依契約計價期程", lot_size:None, lot_unit:"", hold_points:&[],
             records:&["計價單"], submittals:&["契約計價文件"] },
@@ -160,7 +160,7 @@ pub fn catalog() -> Vec<Rule> {
             lot_size:Some(1000.0), lot_unit:"m2", hold_points:&["鋪築前基層查驗"],
             records:&["鋪面自主檢查表","試驗報告"], submittals:&["材料合格證"] },
         Rule { id:"landscape", category:"植栽綠化工程", category_en:"Landscape planting",
-            division:"32", keywords:&["植栽","喬木","灌木","草皮","綠化","客土"],
+            division:"32", keywords:&["植栽","喬木","灌木","草皮","綠化","客土","植草","植生"],
             code_prefixes:&[], material:&["苗木規格/樹徑/樹高","客土品質"],
             construction:&["植穴尺寸與排水","種植深度與支撐","澆水與養護"],
             standard:STD, frequency:"每批進場查驗；種植區段自主檢查（種子建議）",
@@ -168,7 +168,7 @@ pub fn catalog() -> Vec<Rule> {
             records:&["植栽自主檢查表","進場查驗紀錄"], submittals:&["苗木清單與照片"] },
         Rule { id:"electrical", category:"電氣工程", category_en:"Electrical",
             division:"26", keywords:&["電氣","配電","照明","電纜","開關箱","接地","避雷"],
-            code_prefixes:&["26"], material:&["設備規格與合格證","電纜/開關試驗報告"],
+            code_prefixes:&["26","16"], material:&["設備規格與合格證","電纜/開關試驗報告"],
             construction:&["配管配線與標示","接地電阻量測","絕緣電阻量測","送電功能測試"],
             standard:STD, frequency:"每系統/每迴路自主檢查（種子建議）",
             lot_size:None, lot_unit:"", hold_points:&["送電前查驗"],
@@ -182,7 +182,7 @@ pub fn catalog() -> Vec<Rule> {
             records:&["給排水自主檢查表","試壓紀錄"], submittals:&["設備型錄"] },
         Rule { id:"hvac", category:"空調通風工程", category_en:"HVAC",
             division:"23", keywords:&["空調","通風","風管","冰水主機"],
-            code_prefixes:&["23"], material:&["設備規格與合格證"],
+            code_prefixes:&["23","15"], material:&["設備規格與合格證"],
             construction:&["風管安裝與漏風","設備試運轉","風量/溫度量測"],
             standard:STD, frequency:"每系統自主檢查（種子建議）",
             lot_size:None, lot_unit:"", hold_points:&["隱蔽前風管查驗"],
@@ -195,7 +195,7 @@ pub fn catalog() -> Vec<Rule> {
             lot_size:Some(50.0), lot_unit:"樘", hold_points:&["框體安裝完成、填縫前查驗"],
             records:&["門窗自主檢查表","進場查驗紀錄"], submittals:&["門窗型錄與施工詳圖","玻璃合格證"] },
         Rule { id:"finishes", category:"裝修工程", category_en:"Finishes",
-            division:"09", keywords:&["磁磚","油漆","塗裝","天花","隔間","粉刷","地坪"],
+            division:"09", keywords:&["磁磚","油漆","塗裝","天花","隔間","粉刷","地坪","砌紅磚","砌磚","圬工"],
             code_prefixes:&["09"], material:&["材料規格與合格證","色樣核定"],
             construction:&["基面處理","平整度/垂直度","接縫與收邊","外觀缺陷"],
             standard:STD, frequency:"每區段自主檢查（種子估算）",
@@ -215,9 +215,16 @@ pub fn catalog() -> Vec<Rule> {
             standard:STD, frequency:"每區段放樣後複核（種子建議）",
             lot_size:None, lot_unit:"", hold_points:&["重要結構放樣複核"],
             records:&["測量紀錄"], submittals:&["測量計畫","儀器校正證明"] },
+        Rule { id:"sitework", category:"基地／既有設施工程", category_en:"Site / existing conditions",
+            division:"02", keywords:&["鋼管樁","鑽掘樁","基樁","打樁","集水槽","排水口","水泥處理土壤","透水管","地工織物","擋土牆"],
+            code_prefixes:&["02"], material:&["材料/構件規格與合格證","試驗報告"],
+            construction:&["位置高程與尺寸","施工完整性","鄰近設施保護","排水通暢"],
+            standard:STD, frequency:"每區段/每支自主檢查；試驗依契約（種子建議）",
+            lot_size:None, lot_unit:"", hold_points:&["重要基礎/樁基施作前查驗"],
+            records:&["自主檢查表","試驗報告","施工照片"], submittals:&["施工計畫/詳圖","材料合格證"] },
         Rule { id:"temporary", category:"假設工程／安全防護", category_en:"Temporary works / safety",
-            division:"01", keywords:&["假設","圍籬","鷹架","施工架","支撐架","安全網","擋土支撐"],
-            code_prefixes:&[], material:&["構件規格與合格證"],
+            division:"01", keywords:&["假設","施工圍籬","圍籬","鷹架","施工架","支撐架","安全網","擋土支撐","臨時擋土","擋土樁","鋼板樁","鋼軌樁","工程告示牌","施工護欄"],
+            code_prefixes:&["015","022","023"], material:&["構件規格與合格證"],
             construction:&["組搭穩固與斜撐","防護設施完整性","定期巡檢"],
             standard:STD, frequency:"組搭完成及定期巡檢（種子建議）",
             lot_size:None, lot_unit:"", hold_points:&["使用前查驗"],
@@ -520,7 +527,50 @@ pub fn parse_xml(content: &str) -> Result<Vec<BoqItem>, String> {
     }
     let tags = ["payitem", "boqitem", "item", "detail", "row", "工項", "明細"];
     let mut blocks: Vec<String> = Vec::new();
+    // Real PCCES ETenderSheet XML nests leaf PayItems inside mainItem
+    // PayItems. A naive first-close scan would merge a main item with its
+    // first leaf and drop that leaf, so scan with a stack and keep only
+    // leaf PayItems (itemKind != mainItem/subtotal). Validated against the
+    // official PCC templates (see docs/PCCES-DEMO-CASE.md).
+    if lower_all.contains("<payitem") {
+        let mut stack: Vec<(usize, bool)> = Vec::new(); // (start, has_child)
+        let mut from = 0;
+        while from < lower_all.len() {
+            let next_open = lower_all[from..].find("<payitem").map(|p| from + p);
+            let next_close = lower_all[from..].find("</payitem>").map(|p| from + p);
+            match (next_open, next_close) {
+                (Some(o), c) if c.map_or(true, |c| o < c) => {
+                    if let Some(gt) = lower_all[o..].find(">") {
+                        let tag_end = o + gt + 1;
+                        if lower_all[o..tag_end].ends_with("/>") {
+                            blocks.push(content[o..tag_end].to_string());
+                        } else {
+                            if let Some(top) = stack.last_mut() { top.1 = true; }
+                            stack.push((o, false));
+                        }
+                        from = tag_end;
+                    } else { break; }
+                }
+                (_, Some(c)) => {
+                    let end = c + "</payitem>".len();
+                    if let Some((start, has_child)) = stack.pop() {
+                        if !has_child {
+                            let block = &content[start..end];
+                            let bl = block.to_lowercase();
+                            if !bl.contains("itemkind=\"mainitem\"")
+                                && !bl.contains("itemkind=\"subtotal\"") {
+                                blocks.push(block.to_string());
+                            }
+                        }
+                    }
+                    from = end;
+                }
+                _ => break,
+            }
+        }
+    }
     for tag in tags {
+        if tag == "payitem" && !blocks.is_empty() { break; }
         let open = format!("<{tag}");
         let close = format!("</{tag}>");
         let mut from = 0;
@@ -555,7 +605,7 @@ pub fn parse_xml(content: &str) -> Result<Vec<BoqItem>, String> {
         if name.is_empty() { continue; }
         items.push(BoqItem {
             no: xml_field(block, &lower, &["no", "seq", "itemno", "項次", "序號"]),
-            code: xml_field(block, &lower, &["code", "pccescode", "itemcode", "編碼", "pcces編碼"]),
+            code: xml_field(block, &lower, &["refitemcode", "code", "pccescode", "itemcode", "編碼", "pcces編碼"]).trim().to_string(),
             name,
             unit: xml_field(block, &lower, &["unit", "單位"]),
             qty: parse_num(&xml_field(block, &lower, &["qty", "quantity", "數量", "契約數量"])),
@@ -932,6 +982,39 @@ mod tests {
         assert!(v["documents"]["tables_csv"].as_str().unwrap().contains("綱要規範逐章建表"));
         let c = catalog_json();
         assert_eq!(c["chapters"].as_array().unwrap().len(), 42);
+    }
+
+
+    #[test]
+    fn etender_nested_leaf_payitems_only() {
+        // Synthetic ETenderSheet-shaped sample (structure mirrors the
+        // official PCC template; values are invented, not copied).
+        let xml = r#"<?xml version="1.0" encoding="UTF-8"?>
+<ETenderSheet xmlns="http://pcstd.pcc.gov.tw/2003/eTender" documentType="budget">
+<DetailList>
+<PayItem itemKey="1" itemNo="一" refItemCode="                    " itemKind="mainItem">
+<Description language="zh-TW">假設工程</Description><Description language="en"></Description>
+<Unit language="zh-TW"></Unit><Quantity>1</Quantity><Price>0</Price>
+<PayItem itemKey="2" itemNo="1" refItemCode="0225526021" itemKind="analysis">
+<Description language="zh-TW">臨時擋土樁設施，鋼軌樁</Description><Description language="en"></Description>
+<Unit language="zh-TW">M</Unit><Quantity>120</Quantity><Price>0</Price><Amount>0</Amount><Remark></Remark>
+</PayItem>
+<PayItem itemKey="3" itemNo="2" refItemCode="0331025003" itemKind="general">
+<Description language="zh-TW">預拌混凝土</Description><Description language="en"></Description>
+<Unit language="zh-TW">M3</Unit><Quantity>250</Quantity><Price>0</Price><Amount>0</Amount><Remark></Remark>
+</PayItem>
+</PayItem>
+<PayItem itemKey="4" itemNo="二" refItemCode="" itemKind="subtotal">
+<Description language="zh-TW">小計</Description><Unit language="zh-TW"></Unit><Quantity>1</Quantity>
+</PayItem>
+</DetailList></ETenderSheet>"#;
+        let v = generate(&req(xml)).unwrap();
+        assert_eq!(v["summary"]["total_items"], 2);
+        let items = v["items"].as_array().unwrap();
+        assert_eq!(items[0]["code"], "0225526021");
+        assert_eq!(items[0]["category"], "假設工程／安全防護");
+        assert_eq!(items[1]["category"], "混凝土工程");
+        assert_eq!(items[1]["estimated_lots"], 3);
     }
 
     #[test]

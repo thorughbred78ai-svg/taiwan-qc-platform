@@ -4,6 +4,18 @@ All notable changes to taiwan-qc-platform are documented here.
 Format: Keep a Changelog; versioning: SemVer.
 
 ## [Unreleased]
+- PCCES public-template validation v1.4.0 (pending Frank confirmation,
+  not committed/pushed): validated against the four official PCC budget
+  templates (architectural/road/water-conservation/water, ETenderSheet
+  XML up to ~4.0 MB / 944 leaf pay items; see docs/PCCES-DEMO-CASE.md).
+  Parser now stack-scans nested PayItems and keeps leaf items only
+  (excludes mainItem/subtotal, reads itemNo/refItemCode); caps raised to
+  6M chars / 16 MiB body (localhost only); new 02 sitework class plus
+  15/16 code fallback and masonry/quality-test/temporary keywords.
+  Official template files are not redistributed (licence unstated);
+  quantities/prices in templates are zero, so lot estimates remain
+  cannot_judge; formal standards still cannot_judge pending contract
+  specification version.
 - PCCES spec chapter tabling batches 1-3 v1.3.0 (pending Frank
   confirmation, not committed/pushed): 42 outline-specification chapters
   (batch1 03/31/32/33, batch2 05/07/08/09, batch3 22/23/26/34) with

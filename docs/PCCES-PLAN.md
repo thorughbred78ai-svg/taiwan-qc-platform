@@ -1,4 +1,4 @@
-# PCCES 計畫書產生器 / PCCES Plan Generator（v1.3.0，逐章建表第1-3批）
+# PCCES 計畫書產生器 / PCCES Plan Generator（v1.4.0，逐章建表第1-3批＋公開範本驗證）
 
 Creator: HHHuang · MIT · 本機 `http://127.0.0.1:8912` 首頁「PCCES 計畫書產生器」卡
 
@@ -21,13 +21,13 @@ Creator: HHHuang · MIT · 本機 `http://127.0.0.1:8912` 首頁「PCCES 計畫�
 | 格式 | 說明 |
 |---|---|
 | CSV/TSV | 標題列自動對應：項次/PCCES編碼/項目及說明/單位/數量/單價/複價/備註（中英別名）；無標題列依 PCCES 預設欄序 |
-| XML | 容錯解析 PayItem/Item/Detail/工項等節點（子元素或屬性）；拒絕 DOCTYPE/ENTITY（XXE 防護） |
+| XML | 真實 PCCES ETenderSheet 巢狀 PayItem（僅葉工項，排除 mainItem/subtotal，讀 itemNo/refItemCode）與容錯節點；拒絕 DOCTYPE/ENTITY（XXE 防護） |
 
-上限：內容 1.5M 字元、工項 5,000；僅本機處理、不上傳、不保存。勿貼個資/機密。
+上限：內容 6M 字元、工項 5,000；僅本機處理、不上傳、不保存。勿貼個資/機密。
 
 ## 對照與頻率估算 / Matching & lot estimation
 
-1. **關鍵字對照**（confidence high）：19 類種子目錄（土方、混凝土、鋼筋、模板、
+1. **關鍵字對照**（confidence high）：21 類種子目錄（土方、混凝土、鋼筋、模板、
    鋼構、防水、瀝青、管線、人孔、鋪面、植栽、電氣、給排水、空調、裝修、
    交維、測量、假設、間接管理費）。
 2. **PCCES 編碼對照**（medium）：最長前綴（032 鋼筋優先於 03 混凝土）。
@@ -72,3 +72,6 @@ curl -X POST http://127.0.0.1:8912/api/pcces/plan -H 'content-type: application/
 
 回傳：`summary`（對照統計）、`items`（逐工項對照/批數）、`tables`（八種表格，含 spec_chapters 逐章建表）、
 `documents`（三計畫 Markdown + 表格 CSV）、限制說明。
+
+公開範本驗證示範案例（建築/公路/水土保持/水利四類官方範本，2026-12-31）：
+見 [PCCES-DEMO-CASE.md](PCCES-DEMO-CASE.md)。

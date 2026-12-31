@@ -23,7 +23,9 @@ use serde_json::json;
 use std::collections::{BTreeMap, HashSet};
 
 const INDEX: &str = include_str!("index.html");
-const MAX_BODY: usize = 2 * 1024 * 1024;
+// 16 MiB: official PCCES ETenderSheet templates reach ~4 MB XML
+// (architectural template validated 2026-12-31); service binds localhost.
+const MAX_BODY: usize = 16 * 1024 * 1024;
 const MAX_INSPECTIONS: usize = 2000;
 const MAX_DEFECTS: usize = 2000;
 const MAX_DOCS: usize = 2000;
