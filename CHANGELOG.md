@@ -4,6 +4,15 @@ All notable changes to taiwan-qc-platform are documented here.
 Format: Keep a Changelog; versioning: SemVer.
 
 ## [Unreleased]
+- PCCES spec chapter tabling batches 1-3 v1.3.0 (pending Frank
+  confirmation, not committed/pushed): 42 outline-specification chapters
+  (batch1 03/31/32/33, batch2 05/07/08/09, batch3 22/23/26/34) with
+  material/construction checks, test methods, frequency basis and hold
+  points; new openings (08) rule (20 classes); catalog schema
+  tw-pcces-catalog/2 with chapters[]/batches[]; plan tables gain
+  spec_chapters + quality-plan chapter appendix + CSV rows. Formal
+  numeric standards/frequencies remain cannot_judge until confirmed
+  against the contract specification version; nothing fabricated.
 - PCCES plan generator main-system module v1.2.0 (pending Frank
   confirmation, not committed/pushed): parse PCCES BOQ CSV/TSV/XML
   (XXE-rejecting, item/char caps), classify pay items against a 19-class

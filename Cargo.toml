@@ -1,6 +1,6 @@
 [package]
 name = "taiwan-qc-platform"
-version = "1.2.0"
+version = "1.3.0"
 edition = "2021"
 description = "Taiwan public-works three-tier QC + PCCES BOQ plan generator: supervision/quality/construction plan drafts and inspection tables (Rust axum)"
 license = "MIT"

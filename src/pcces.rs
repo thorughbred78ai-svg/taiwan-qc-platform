@@ -1,14 +1,17 @@
 // PCCES BOQ -> supervision / quality / construction plan draft generator.
 //
-// Main-system module (v1.2.0): parse a PCCES budget/BOQ export (CSV/TSV/XML),
+// Main-system module (v1.3.0): parse a PCCES budget/BOQ export (CSV/TSV/XML),
 // classify each pay item against a seed rule catalog, estimate inspection
 // lots from quantities, and generate the three plan drafts plus inspection /
 // sampling tables. The seed catalog is intentionally incomplete: exact
 // specification chapters, standards and frequencies must be confirmed against
 // the contract drawings/specification version. Unmatched items and unknown
 // standards are `cannot_judge`, never silently treated as covered or safe.
-// Specification chapters will be tabled division-by-division in later
-// batches (see docs/PCCES-PLAN.md roadmap).
+// Specification chapters are tabled in three batches (42 chapters:
+// batch1 03/31/32/33, batch2 05/07/08/09, batch2 22/23/26/34 -- see
+// chapters()). Chapter rows carry check/test/frequency-basis structure;
+// formal numeric standards remain cannot_judge until confirmed against
+// the contract specification version, never fabricated.
 
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -129,7 +132,7 @@ pub fn catalog() -> Vec<Rule> {
             lot_size:Some(500.0), lot_unit:"m2", hold_points:&["防水施作前基面查驗","覆蓋前試水"],
             records:&["防水自主檢查表","試水紀錄"], submittals:&["材料型錄與試驗報告","施工詳圖"] },
         Rule { id:"asphalt", category:"瀝青混凝土路面", category_en:"Asphalt pavement",
-            division:"32", keywords:&["瀝青","柏油","AC路面"],
+            division:"32", keywords:&["瀝青混凝土","瀝青","柏油","AC路面"],
             code_prefixes:&["321"], material:&["瀝青配比與核定","粒料試驗報告"],
             construction:&["鋪築溫度","鋪築厚度","壓實度與鑽心","平整度","接縫處理"],
             standard:STD, frequency:"每批/每日鋪築自主檢查；鑽心依面積分批（種子估算）",
@@ -184,9 +187,16 @@ pub fn catalog() -> Vec<Rule> {
             standard:STD, frequency:"每系統自主檢查（種子建議）",
             lot_size:None, lot_unit:"", hold_points:&["隱蔽前風管查驗"],
             records:&["空調自主檢查表","試運轉紀錄"], submittals:&["設備型錄","計算書"] },
+        Rule { id:"openings", category:"門窗／玻璃工程", category_en:"Doors / windows / glazing",
+            division:"08", keywords:&["鋁門","鋁窗","門窗","防火門","玻璃","百葉"],
+            code_prefixes:&["08"], material:&["門窗規格/型錄與合格證","玻璃規格與合格證","五金配件規格"],
+            construction:&["框體固定與垂直水平","開啟/關閉功能","填縫防水","玻璃安裝與保護"],
+            standard:STD, frequency:"每樘/每區段自主檢查（種子建議）",
+            lot_size:Some(50.0), lot_unit:"樘", hold_points:&["框體安裝完成、填縫前查驗"],
+            records:&["門窗自主檢查表","進場查驗紀錄"], submittals:&["門窗型錄與施工詳圖","玻璃合格證"] },
         Rule { id:"finishes", category:"裝修工程", category_en:"Finishes",
-            division:"09", keywords:&["磁磚","油漆","塗裝","天花","隔間","門窗","粉刷"],
-            code_prefixes:&["09","08"], material:&["材料規格與合格證","色樣核定"],
+            division:"09", keywords:&["磁磚","油漆","塗裝","天花","隔間","粉刷","地坪"],
+            code_prefixes:&["09"], material:&["材料規格與合格證","色樣核定"],
             construction:&["基面處理","平整度/垂直度","接縫與收邊","外觀缺陷"],
             standard:STD, frequency:"每區段自主檢查（種子估算）",
             lot_size:Some(500.0), lot_unit:"m2", hold_points:&["大面積施作前樣板查驗"],
@@ -215,14 +225,102 @@ pub fn catalog() -> Vec<Rule> {
     ]
 }
 
+// ---- Specification chapter tables, batches 1-3 (hh-spec chapter tabling) ----
+// Structure per chapter: material checks, construction checks, test
+// methods, frequency basis, hold point. Formal numeric standards are NOT
+// embedded: they depend on the contract specification version, so every
+// row reports standard_status=cannot_judge until Frank/engineer confirms
+// the adopted version and values. Chapter codes follow the public-works
+// outline-specification division numbering used by PCCES codes.
+#[derive(Clone, Debug)]
+pub struct Chapter {
+    pub batch: u8,
+    pub division: &'static str,
+    pub chapter: &'static str,
+    pub title: &'static str,
+    pub rule_id: &'static str,
+    pub material: &'static [&'static str],
+    pub construction: &'static [&'static str],
+    pub tests: &'static [&'static str],
+    pub frequency_basis: &'static str,
+    pub hold_point: &'static str,
+}
+#[allow(clippy::too_many_arguments)]
+fn ch(batch:u8,division:&'static str,chapter:&'static str,title:&'static str,rule_id:&'static str,
+      material:&'static [&'static str],construction:&'static [&'static str],tests:&'static [&'static str],
+      frequency_basis:&'static str,hold_point:&'static str)->Chapter{
+    Chapter{batch,division,chapter,title,rule_id,material,construction,tests,frequency_basis,hold_point}
+}
+pub fn chapters() -> Vec<Chapter> { vec![
+ // Batch 1: 03 / 31 / 32 / 33
+ ch(1,"03","03110","模板工程","formwork",&["模板材質厚度","支撐規格"],&["尺寸位置","垂直平整","支撐斜撐","接縫密合","拆模時機"],&["目視量測","支撐查驗"],"每區段澆置前全數","澆置前查驗"),
+ ch(1,"03","03210","鋼筋工程","rebar",&["規格號數材證","續接器合格證"],&["間距號數","保護層","搭接續接","箍筋彎鉤","墊塊綁紮"],&["拉力試驗","彎曲試驗","續接試驗"],"材料依批；澆置前全數","澆置前查驗"),
+ ch(1,"03","03310","混凝土工程","concrete",&["配比核定","水泥骨材摻料合格證"],&["澆置連續搗實","養護","拆模外觀"],&["坍度","溫度","試體抗壓"],"每次澆置；試體依澆置量分批","澆置前查驗"),
+ ch(1,"03","03390","混凝土養護與修補","concrete",&["養護材規格","修補材合格證"],&["養護期間方式","缺陷修補程序"],&["外觀檢查","強度確認"],"每區段澆置後","拆模後查驗"),
+ ch(1,"31","31110","整地工程","earthwork",&["回填料來源"],&["高程範圍","排水坡度"],&["高程量測"],"每區段","整地完成查驗"),
+ ch(1,"31","31210","土方開挖","earthwork",&["擋土支撐規格"],&["開挖高程","邊坡支撐","地下水處理"],&["高程量測","支撐巡檢"],"每區段/每日","基礎開挖完成查驗"),
+ ch(1,"31","31220","回填與夯實","earthwork",&["回填料試驗","最佳含水量最大乾密度"],&["分層厚度","含水量控制"],&["壓實度試驗","含水量試驗"],"壓實度依體積分批","回填前查驗"),
+ ch(1,"32","32120","瀝青混凝土路面","asphalt",&["配比核定","粒料試驗"],&["鋪築溫度厚度","接縫","平整度"],&["壓實度鑽心","厚度量測"],"每批/每日；鑽心依面積分批","鋪築前基層查驗"),
+ ch(1,"32","32130","級配粒料底層","pavement",&["級配粒料試驗"],&["鋪築厚度","高程坡度"],&["壓實度","級配分析"],"每區段分批","鋪面施作前查驗"),
+ ch(1,"32","32140","混凝土鋪面與人行道","pavement",&["鋪面材料合格證"],&["厚度平整","接縫排水"],&["試體抗壓","平整度量測"],"每區段","鋪築前基層查驗"),
+ ch(1,"32","32910","植栽工程","landscape",&["苗木規格","客土品質"],&["植穴排水","種植深度支撐","養護澆水"],&["進場查驗","存活巡查"],"每批進場；種植區段","苗木進場查驗"),
+ ch(1,"33","33110","給水管線","pipe",&["管材合格證","接頭配件"],&["管底高程坡度","接頭密合","回填保護"],&["試壓","通水"],"每段管線","回填前查驗"),
+ ch(1,"33","33310","污水下水道","pipe",&["管材合格證"],&["坡度高程","接頭錯位","回填分層"],&["試水","CCTV（依契約）"],"每段管線","回填前查驗"),
+ ch(1,"33","33410","雨水下水道與人孔","manhole",&["預鑄構件合格證","鑄鐵蓋載重等級"],&["基礎高程","井身垂直接縫","井蓋齊平"],&["通水檢查"],"每座全數","井身組裝前查驗"),
+ // Batch 2: 05 / 07 / 08 / 09
+ ch(2,"05","05120","結構鋼構","steel",&["構件材證","螺栓焊材合格證"],&["吊裝垂直","螺栓扭力標記","焊道外觀"],&["非破壞檢測","扭力查驗"],"每節吊裝/每批焊接","吊裝前構件查驗"),
+ ch(2,"05","05210","鋼承板與鋼格柵","steel",&["鋼承板規格材證"],&["鋪設固定","搭接支承"],&["目視量測"],"每區段","混凝土澆置前查驗"),
+ ch(2,"05","05500","金屬製品與欄杆","steel",&["金屬材規格","防蝕塗裝規格"],&["固定牢固","垂直水平","塗裝膜厚"],&["膜厚量測"],"每區段","安裝完成查驗"),
+ ch(2,"07","07110","防水工程","waterproof",&["防水材合格證試驗報告"],&["基面平整乾燥","搭接寬度","轉角補強"],&["試水蓄水"],"每區段施作前後","覆蓋前試水"),
+ ch(2,"07","07210","保溫隔熱","waterproof",&["保溫材規格合格證"],&["鋪設密合","接縫處理"],&["厚度量測"],"每區段","覆蓋前查驗"),
+ ch(2,"07","07610","金屬屋面與泛水","waterproof",&["金屬板規格","泛水收邊詳圖"],&["搭接固定","泛水密合"],&["淋水試驗（依契約）"],"每區段","屋面完成查驗"),
+ ch(2,"08","08110","門工程","openings",&["門規格型錄","五金規格"],&["框體固定","開啟功能","填縫防水"],&["功能測試"],"每樘/每區段","填縫前查驗"),
+ ch(2,"08","08510","窗工程","openings",&["窗規格型錄","氣密水密試驗報告（依契約）"],&["框體垂直水平","開啟功能","填縫防水"],&["功能測試","淋水（依契約）"],"每樘/每區段","填縫前查驗"),
+ ch(2,"08","08810","玻璃工程","openings",&["玻璃規格合格證"],&["安裝固定","保護措施"],&["外觀檢查"],"每區段","安裝完成查驗"),
+ ch(2,"09","09210","粉刷工程","finishes",&["砂漿材料合格證"],&["基面處理","平整垂直","養護"],&["平整度量測"],"每區段","大面積施作前樣板"),
+ ch(2,"09","09310","磁磚工程","finishes",&["磁磚規格合格證","色樣核定"],&["鋪貼平整","接縫收邊","空鼓檢查"],&["敲擊檢查"],"每區段","大面積施作前樣板"),
+ ch(2,"09","09510","天花工程","finishes",&["天花材規格合格證"],&["吊筋骨架","平整接縫","設備開口配合"],&["目視量測"],"每區段","封板前查驗"),
+ ch(2,"09","09610","地坪工程","finishes",&["地坪材規格合格證"],&["基面平整","鋪設接縫"],&["平整度量測"],"每區段","施作前基面查驗"),
+ ch(2,"09","09910","油漆塗裝","finishes",&["塗料規格合格證","色樣核定"],&["基面處理","塗布道數","外觀缺陷"],&["膜厚（依契約）"],"每區段","大面積施作前樣板"),
+ // Batch 3: 22 / 23 / 26 / 34
+ ch(3,"22","22110","給水設備","plumbing",&["管材設備合格證"],&["配管支撐","坡度"],&["試壓","通水功能"],"每系統","隱蔽前試壓"),
+ ch(3,"22","22130","排水衛生設備","plumbing",&["管材設備合格證"],&["坡度支撐","存水彎通氣"],&["試水","通水功能"],"每系統","隱蔽前試水"),
+ ch(3,"22","22310","熱水與泵浦設備","plumbing",&["設備規格合格證"],&["安裝固定","配管連接"],&["試運轉","功能測試"],"每系統/每台","試運轉查驗"),
+ ch(3,"23","23010","空調設備","hvac",&["設備規格合格證","計算書"],&["安裝固定","配管配電配合"],&["試運轉","溫度量測"],"每系統/每台","試運轉查驗"),
+ ch(3,"23","23310","風管工程","hvac",&["風管材規格"],&["安裝支撐","接縫密合","保溫"],&["漏風試驗（依契約）","風量量測"],"每系統","隱蔽前查驗"),
+ ch(3,"23","23510","冰水與冷卻系統","hvac",&["主機規格合格證"],&["配管保溫","控制連動"],&["試運轉","效能紀錄"],"每系統","試運轉查驗"),
+ ch(3,"26","26010","電氣配管配線","electrical",&["電纜管材合格證"],&["配管配線標示","彎曲固定"],&["絕緣電阻量測"],"每迴路","隱蔽前查驗"),
+ ch(3,"26","26210","配電設備","electrical",&["開關箱設備合格證","單線圖"],&["安裝固定","接線標示"],&["絕緣量測","功能測試"],"每台/每系統","送電前查驗"),
+ ch(3,"26","26510","照明設備","electrical",&["燈具規格合格證"],&["安裝位置","迴路控制"],&["照度量測（依契約）","功能測試"],"每區段/每迴路","送電功能查驗"),
+ ch(3,"26","26610","接地與避雷","electrical",&["接地材規格"],&["接地極埋設","導體連接"],&["接地電阻量測"],"每系統","回填/送電前查驗"),
+ ch(3,"34","34010","交通維持","traffic",&["交維設施規格","交維計畫核定"],&["佈設完整","夜間可視","巡查維護"],&["每日巡查"],"每日巡查","佈設完成查驗"),
+ ch(3,"34","34410","交通標誌","traffic",&["標誌材料規格","反光性能試驗"],&["設置位置尺寸","固定牢固"],&["反光量測（依契約）"],"每面/每區段","設置完成查驗"),
+ ch(3,"34","34420","交通標線","traffic",&["標線材料規格"],&["線形寬度","厚度","夜間可視"],&["厚度反光量測（依契約）"],"每區段","劃設完成查驗"),
+ ch(3,"34","34710","護欄與防護設施","traffic",&["護欄規格合格證"],&["設置位置","固定連接","端部處理"],&["目視量測"],"每區段","設置完成查驗"),
+]}
+pub fn chapter_json(c:&Chapter)->serde_json::Value{ json!({
+ "batch":c.batch,"division":c.division,"chapter":c.chapter,"title":c.title,"rule_id":c.rule_id,
+ "material_checks":c.material,"construction_checks":c.construction,"test_methods":c.tests,
+ "frequency_basis":c.frequency_basis,"hold_point":c.hold_point,
+ "standard":STD,"standard_status":"cannot_judge",
+ "standard_note_zh":"正式數值標準/頻率須依契約採用之施工規範版本逐章核定，未核定前 cannot_judge，不代表免檢或合格"})}
+
 fn classify(item: &mut BoqItem) {
     let rules = catalog();
     let name = item.name.clone();
+    // Longest keyword wins (e.g. 瀝青混凝土 asphalt beats 混凝土 concrete).
+    let mut best_kw: Option<&Rule> = None;
+    let mut best_kw_len = 0;
     for r in &rules {
-        if r.keywords.iter().any(|k| name.contains(k)) {
-            apply_rule(item, r, if r.id == "management" { "management" } else { "matched" }, "high");
-            return;
+        for k in r.keywords {
+            if name.contains(k) && k.chars().count() > best_kw_len {
+                best_kw = Some(r); best_kw_len = k.chars().count();
+            }
         }
+    }
+    if let Some(r) = best_kw {
+        apply_rule(item, r, if r.id == "management" { "management" } else { "matched" }, "high");
+        return;
     }
     let code: String = item.code.chars().filter(|c| c.is_ascii_digit()).collect();
     // Longest code-prefix match wins (e.g. 032 rebar before 03 concrete).
@@ -278,6 +376,7 @@ fn unit_matches(unit: &str, lot_unit: &str) -> bool {
         "t" => &["t", "噸", "ton"],
         "座" => &["座", "處"],
         "株" => &["株", "棵"],
+        "樘" => &["樘", "扇", "組"],
         _ => &[lot_unit],
     };
     aliases.iter().any(|a| u == *a)
@@ -607,6 +706,21 @@ pub fn generate(req: &PccesReq) -> Result<serde_json::Value, String> {
         }
     }
 
+    // --- specification chapter rows (batches 1-3) for matched categories ---
+    let matched_rule_ids: std::collections::BTreeSet<&str> =
+        aggs.iter().map(|a| a.rule_id.as_str()).collect();
+    let chapter_rows: Vec<serde_json::Value> = chapters().iter()
+        .filter(|c| matched_rule_ids.contains(c.rule_id))
+        .map(|c| { let mut v = chapter_json(c);
+            v["category"] = json!(aggs.iter().find(|a| a.rule_id==c.rule_id).map(|a| a.category.clone()).unwrap_or_default());
+            v["item"] = json!(format!("{} {}", c.chapter, c.title));
+            v["frequency"] = json!(c.frequency_basis);
+            v["record"] = json!("自主檢查表/監造抽查紀錄/試驗報告");
+            v }).collect();
+    let batches_matched: Vec<u8> = { let mut b: Vec<u8> = chapter_rows.iter()
+        .filter_map(|r| r["batch"].as_u64().map(|x| x as u8)).collect();
+        b.sort_unstable(); b.dedup(); b };
+
     // --- markdown drafts ---
     let proj = project_lines(&req.project);
     let un = unmatched_lines(&items);
@@ -618,6 +732,15 @@ pub fn generate(req: &PccesReq) -> Result<serde_json::Value, String> {
             md_cell(row["frequency"].as_str().unwrap_or("")), md_cell(row["estimated_lots"].as_str().unwrap_or("")),
             md_cell(row["record"].as_str().unwrap_or(""))));
     }
+    quality_md.push_str("\n## 三之一、綱要規範逐章建表（第1-3批對照）\n| 批 | 章節 | 章名 | 材料檢查 | 施工檢查 | 試驗方法 | 頻率基準 | 停留點 | 標準狀態 |\n|---|---|---|---|---|---|---|---|---|\n");
+    for row in &chapter_rows {
+        let join = |k:&str| row[k].as_array().map(|a| a.iter().filter_map(|x| x.as_str()).collect::<Vec<_>>().join("、")).unwrap_or_default();
+        quality_md.push_str(&format!("| {} | {} | {} | {} | {} | {} | {} | {} | cannot_judge（待契約版本核定） |\n",
+            row["batch"], md_cell(row["chapter"].as_str().unwrap_or("")), md_cell(row["title"].as_str().unwrap_or("")),
+            md_cell(&join("material_checks")), md_cell(&join("construction_checks")), md_cell(&join("test_methods")),
+            md_cell(row["frequency_basis"].as_str().unwrap_or("")), md_cell(row["hold_point"].as_str().unwrap_or(""))));
+    }
+    if chapter_rows.is_empty() { quality_md.push_str("| - | cannot_judge | 無對照章節 | - | - | - | - | - | cannot_judge |\n"); }
     quality_md.push_str("\n## 四、材料及施工檢驗程序\n（材料進場查驗→取樣送驗→判定→不合格管制，依上表頻率執行）\n\n## 五、自主檢查表\n（依工項類別分表，檢查項目同上表「施工」列）\n\n## 六、不合格品管制與矯正預防\n（不合格標示隔離、開立缺失、改善複查閉環）\n\n## 七、內部品質稽核\n（待填：稽核期程與稽核人員）\n\n## 八、文件紀錄管理\n（檢查表、試驗報告、照片、缺失紀錄建檔）\n\n## 附錄：未對照工項（cannot_judge）\n");
     quality_md.push_str(&un);
 
@@ -675,19 +798,20 @@ pub fn generate(req: &PccesReq) -> Result<serde_json::Value, String> {
     push_csv("主辦查驗", &owner_rows);
     push_csv("停留點", &hold_rows);
     push_csv("送審文件", &submittal_rows);
+    push_csv("綱要規範逐章建表", &chapter_rows);
 
     Ok(json!({
         "schema": "tw-pcces-plan/1",
         "status": if unmatched > 0 { "attention" } else { "draft" },
         "summary": {"total_items": items.len(), "matched": matched, "code_only": code_only,
             "management": management, "unmatched_cannot_judge": unmatched,
-            "categories": aggs.len(),
+            "categories": aggs.len(), "spec_chapters_matched": chapter_rows.len(), "spec_batches_matched": batches_matched,
             "coverage_note_zh": "種子目錄對照率僅供草稿完整度參考，不代表規範符合度",
             "spec_version": if req.project.spec_version.trim().is_empty() { "cannot_judge" } else { req.project.spec_version.as_str() }},
         "items": items,
         "tables": {"quality_standards": quality_rows, "material_inspection": material_rows,
             "self_inspection": self_rows, "supervision_sampling": supervision_rows,
-            "owner_audit": owner_rows, "hold_points": hold_rows, "submittals": submittal_rows},
+            "owner_audit": owner_rows, "hold_points": hold_rows, "submittals": submittal_rows, "spec_chapters": chapter_rows},
         "documents": {"quality_plan_md": quality_md, "supervision_plan_md": supervision_md,
             "construction_plan_md": construction_md, "tables_csv": csv},
         "limits_zh": "草稿：正式標準/頻率/章節須依契約施工規範逐章核定；未對照=cannot_judge，不代表不需檢查；不取代監造簽認/主辦查核/技師簽證；勿貼個資/機密",
@@ -705,8 +829,13 @@ pub fn catalog_json() -> serde_json::Value {
         "lot_size": r.lot_size, "lot_unit": r.lot_unit,
         "hold_points": r.hold_points, "records": r.records, "submittals": r.submittals,
     })).collect();
-    json!({"schema": "tw-pcces-catalog/1", "rules": rules,
-        "roadmap_zh": "綱要規範逐章建表分批：第一批03混凝土/31土方/32鋪面/33管線，第二批05鋼構/07防水/09裝修，第三批22/23/26機電與34交通；每章載正式標準、頻率、試驗方法與來源版本後才移除種子標示",
+    let chs: Vec<_> = chapters().iter().map(chapter_json).collect();
+    let batch_counts = |b:u8| chapters().iter().filter(|c| c.batch==b).count();
+    json!({"schema": "tw-pcces-catalog/2", "rules": rules, "chapters": chs,
+        "batches": [{"batch":1,"divisions":"03/31/32/33","chapters":batch_counts(1)},
+                    {"batch":2,"divisions":"05/07/08/09","chapters":batch_counts(2)},
+                    {"batch":3,"divisions":"22/23/26/34","chapters":batch_counts(3)}],
+        "roadmap_zh": "綱要規範逐章建表第1-3批已建（03/31/32/33、05/07/08/09、22/23/26/34）；正式數值標準/頻率須依契約規範版本核定後才移除 cannot_judge；後續批次01/04/06/10-14/21/27/28/35/40未建表=cannot_judge",
         "note_zh": "種子目錄：標準/頻率為待核定草稿，未建表章節 cannot_judge",
         "creator": "HHHuang", "license": "MIT"})
 }
@@ -780,6 +909,29 @@ mod tests {
         assert_eq!(item["category"], "混凝土工程");
         assert!(item["estimated_lots"].is_null());
         assert!(item["lot_basis"].as_str().unwrap().contains("cannot_judge"));
+    }
+
+    #[test]
+    fn spec_chapters_three_batches() {
+        let chs = chapters();
+        assert_eq!(chs.len(), 42);
+        for b in 1..=3u8 { assert!(chs.iter().filter(|c| c.batch==b).count() >= 14, "batch {b}"); }
+        let rule_ids: std::collections::BTreeSet<&str> = catalog().iter().map(|r| r.id).collect();
+        for c in &chs {
+            assert!(rule_ids.contains(c.rule_id), "{}", c.chapter);
+            assert!(!c.material.is_empty() && !c.construction.is_empty() && !c.tests.is_empty());
+            assert_eq!(chapter_json(c)["standard_status"], "cannot_judge");
+        }
+        let v = generate(&req(example_csv())).unwrap();
+        assert!(v["summary"]["spec_chapters_matched"].as_u64().unwrap() >= 10);
+        assert_eq!(v["summary"]["spec_batches_matched"], json!([1,2,3]));
+        let asphalt = v["items"].as_array().unwrap().iter()
+            .find(|i| i["name"].as_str().unwrap().contains("瀝青")).unwrap();
+        assert_eq!(asphalt["category"], "瀝青混凝土路面");
+        assert!(v["documents"]["quality_plan_md"].as_str().unwrap().contains("綱要規範逐章建表"));
+        assert!(v["documents"]["tables_csv"].as_str().unwrap().contains("綱要規範逐章建表"));
+        let c = catalog_json();
+        assert_eq!(c["chapters"].as_array().unwrap().len(), 42);
     }
 
     #[test]
