@@ -50,6 +50,37 @@ Format: Keep a Changelog; versioning: SemVer.
 - hh-spec-v2 unified-spec migration (docs/CI/checker; no behaviour change).
 
 ## Unreleased
+
+## [1.4.0](https://github.com/thorughbred78ai-svg/taiwan-qc-platform/compare/v1.0.1...v1.4.0) - 2027-01-02
+
+### Added
+
+- Docker one-command install, GHCR workflow on tag
+- PCCES official template validation + demo case v1.4.0
+- PCCES spec chapters batches 1-3 (42 chapters) v1.3.0
+- PCCES BOQ to three-plan draft generator v1.2.0
+- flagship audit-readiness for three-tier QC v1.1.0
+- flagship-parity revamp (Primer/Linear day-night theme, i18n6 partial, local AI status gate, evidence labelling)
+
+### Fixed
+
+- six-language UI switching (hh-i18n-v2)
+- dark mode text/background contrast (hh-dark-fix-v2)
+
+### Other
+
+- allow manual Docker publish
+- AI discovery metadata (codemeta, CITATION.cff, llms-full, use cases)
+- social preview image, llms.txt discovery links, SEO first screen
+- PNG architecture diagram in README (Mermaid source kept folded)
+- hh-spec-v5 personal-data + VPN access (hh-pii-v1/hh-vpn-v1)
+- adopt hh-spec-v3 verification gate and qwen3.5:0.8b default
+- adopt hh-spec-v2 unified spec (international standards, deploy check)
+- AI handoff/governance batch (AGENTS, llms.txt, templates, Scorecard/SBOM)
+- adopt taiwan-shared-crates service-core v0.1.0
+- disable Renovate, keep Dependabot
+- add Renovate, justfile, typos/taplo lint CI
+- *(ci)* add dependabot, matrix CI, RustSec audit and release-plz workflows
 - hh-vpn-v1: VPN/private-network access rules in hh-spec-v5 (WireGuard mesh/Tailscale, tailnet ACL least privilege, no public exposure, VPN != authorization). 2026-12-31.
 - hh-spec-v5 (hh-pii-v1): personal-data protection checklist, `scripts/check_pii.py` DLP scanner, checker `pii:*` + verify pii-scan gate; zero-trust API / rate-limit / cumulative-anomaly guidance. 2026-12-31 fleet revamp.
 
