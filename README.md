@@ -1,5 +1,21 @@
 # Taiwan QC Platform — Three-tier quality control, closed loop
 
+![Demo](docs/demo.gif)
+
+## Docker (one command)
+
+```bash
+docker run --rm -p 127.0.0.1:8912:8912 ghcr.io/thorughbred78ai-svg/taiwan-qc-platform:latest
+# then open http://127.0.0.1:8912/
+```
+
+Or build locally: `docker compose up --build`. The container binds
+`0.0.0.0:8912` internally; the example publishes on loopback only.
+This service has no login by default — do not expose it to the public
+internet without a reverse proxy / access control. Docker 一鍵啟動如上；
+預設僅綁本機，對外暴露前請加存取控制。
+
+
 > **Pain point:** Paper QC forms lose defects between tiers. This digitizes self-inspection, supervision sampling and owner audit with auto registers and defect closure.
 
 [English](#english) | [繁體中文](#zh-tw)
