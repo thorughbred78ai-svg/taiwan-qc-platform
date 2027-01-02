@@ -8,6 +8,14 @@
 
 ![screenshot](docs/screenshot.png)
 
+## Use cases / When to use
+
+- Digitize three-tier QC inspections and force defect closure across tiers.
+- Draft supervision, quality and construction plans from PCCES BOQ files.
+- Generate inspection tables and summary registers for public-works projects.
+
+Not for: Drafts and readiness checks only; formal standards, frequencies and approvals must be confirmed against the contract and current regulations (cannot_judge where unspecified).
+
 ## Architecture
 
 ![Taiwan QC Platform architecture: contractor self-inspection, supervision sampling and owner audit feed one Rust platform with templates, hold points, auto summary registers, a forced defect-closure loop and PCCES plan drafts, outputting a dashboard, CSV/PDF exports and JSON state.](docs/architecture.png)

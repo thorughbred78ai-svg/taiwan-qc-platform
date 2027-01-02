@@ -1,0 +1,14 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+title: "Taiwan QC Platform"
+authors:
+  - name: "HHHuang"
+license: MIT
+repository-code: "https://github.com/thorughbred78ai-svg/taiwan-qc-platform"
+abstract: "Taiwan public-works three-tier quality control plus PCCES BOQ plan generator: contractor self-inspection, supervision sampling and owner audit with defect-closure loop, supervision/quality/construction plan drafts and inspection tables."
+keywords:
+  - "taiwan"
+  - "public-works"
+  - "quality-control"
+  - "pcces"
+  - "rust"

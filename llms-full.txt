@@ -1,0 +1,41 @@
+# Taiwan QC Platform — llms-full.txt
+
+Taiwan public-works three-tier quality control plus PCCES BOQ plan generator: contractor self-inspection, supervision sampling and owner audit with defect-closure loop, supervision/quality/construction plan drafts and inspection tables.
+
+Source note: compiled from README.md and docs/ in this repository; follow links for full text. Creator: HHHuang. License: MIT.
+
+## Install / run
+
+    git clone https://github.com/thorughbred78ai-svg/taiwan-qc-platform && cd taiwan-qc-platform
+    cargo run --release  # http://127.0.0.1:8912
+
+## Architecture
+
+- Diagram: https://github.com/thorughbred78ai-svg/taiwan-qc-platform/blob/main/docs/architecture.png
+- README: https://github.com/thorughbred78ai-svg/taiwan-qc-platform/blob/main/README.md
+
+## Use cases / When to use
+
+- Digitize three-tier QC inspections and force defect closure across tiers.
+- Draft supervision, quality and construction plans from PCCES BOQ files.
+- Generate inspection tables and summary registers for public-works projects.
+
+Not for: Drafts and readiness checks only; formal standards, frequencies and approvals must be confirmed against the contract and current regulations (cannot_judge where unspecified).
+
+## Documentation index
+
+- docs/API.md: https://github.com/thorughbred78ai-svg/taiwan-qc-platform/blob/main/docs/API.md
+- docs/AUDIT.md: https://github.com/thorughbred78ai-svg/taiwan-qc-platform/blob/main/docs/AUDIT.md
+- docs/BUILD.md: https://github.com/thorughbred78ai-svg/taiwan-qc-platform/blob/main/docs/BUILD.md
+- docs/FLAGSHIP-PARITY.md: https://github.com/thorughbred78ai-svg/taiwan-qc-platform/blob/main/docs/FLAGSHIP-PARITY.md
+- docs/PCCES-DEMO-CASE.md: https://github.com/thorughbred78ai-svg/taiwan-qc-platform/blob/main/docs/PCCES-DEMO-CASE.md
+- docs/PCCES-PLAN.md: https://github.com/thorughbred78ai-svg/taiwan-qc-platform/blob/main/docs/PCCES-PLAN.md
+- docs/PERSONAL-DATA-PROTECTION.md: https://github.com/thorughbred78ai-svg/taiwan-qc-platform/blob/main/docs/PERSONAL-DATA-PROTECTION.md
+- docs/PRIVACY.md: https://github.com/thorughbred78ai-svg/taiwan-qc-platform/blob/main/docs/PRIVACY.md
+- docs/SIGNING.md: https://github.com/thorughbred78ai-svg/taiwan-qc-platform/blob/main/docs/SIGNING.md
+- docs/SPEC-COMPLIANCE.md: https://github.com/thorughbred78ai-svg/taiwan-qc-platform/blob/main/docs/SPEC-COMPLIANCE.md
+
+## Limits
+
+Drafts and readiness checks only; formal standards, frequencies and approvals must be confirmed against the contract and current regulations (cannot_judge where unspecified).
+Missing or unavailable data is reported as cannot_judge — never as safe, good, or zero. AI output requires professional judgement.
