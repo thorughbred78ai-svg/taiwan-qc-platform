@@ -8,6 +8,25 @@
 
 ![screenshot](docs/screenshot.png)
 
+## Architecture
+
+![Taiwan QC Platform architecture: contractor self-inspection, supervision sampling and owner audit feed one Rust platform with templates, hold points, auto summary registers, a forced defect-closure loop and PCCES plan drafts, outputting a dashboard, CSV/PDF exports and JSON state.](docs/architecture.png)
+
+<details>
+<summary>Architecture diagram source (Mermaid)</summary>
+
+```mermaid
+flowchart LR
+  T1[Tier 1 contractor] --> QC[Rust QC platform]
+  T2[Tier 2 supervision] --> QC
+  T3[Tier 3 owner audit] --> QC
+  QC --> LOOP[Defect closure loop]
+  QC --> OUT[Dashboard + CSV/PDF + JSON state]
+```
+
+</details>
+
+
 **Ecosystem:** [Taiwan GIS AI](https://github.com/thorughbred78ai-svg/taiwan-gis-ai) · [Gov Data MCP](https://github.com/thorughbred78ai-svg/taiwan-gov-data-mcp) · [Showcase](https://thorughbred78ai-svg.github.io/)
 
 ---
